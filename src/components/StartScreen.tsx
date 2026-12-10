@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Progress } from "@/components/Progress";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
 import { LANGUAGES } from "@/lib/languages";
@@ -175,6 +176,8 @@ export function StartScreen({
               Start teaching
             </button>
           </form>
+
+          {history.length > 0 && <Progress history={history} />}
 
           {history.length > 0 && (
             <section className="flex flex-col gap-3">
