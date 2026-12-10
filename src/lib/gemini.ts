@@ -5,7 +5,7 @@ const MODELS = [
   process.env.GEMINI_MODEL,
   "gemini-3.6-flash",
   "gemini-3.5-flash",
-  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
 ].filter((m): m is string => Boolean(m));
 
 export type GeminiResult<T> = { ok: true; data: T } | { ok: false; busy: boolean; error: string };
@@ -28,6 +28,7 @@ export async function askJSON<T>(
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
+        signal: AbortSignal.timeout(25_000), // a stuck model shouldn't freeze the lesson: move on to the next one
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -38,7 +39,12 @@ export async function askJSON<T>(
           },
         }),
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "TimeoutError") {
+        console.error(`Gemini ${model} timed out`);
+        lastError = "Tobi is thinking very slowly right now. Try again in a moment.";
+        continue;
+      }
       return { ok: false, busy: false, error: "Couldn't reach Tobi. Check your connection." };
     }
 

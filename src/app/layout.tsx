@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SETTINGS_BOOT_SCRIPT } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Teach Tobi: don't study it, teach it",
@@ -15,7 +16,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    // Reading settings are applied to <html> before React loads, so the browser may add attributes React didn't render
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SETTINGS_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

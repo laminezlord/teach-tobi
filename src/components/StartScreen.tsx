@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
 import { LANGUAGES } from "@/lib/languages";
 import { loadLanguage, saveLanguage } from "@/lib/storage";
@@ -28,9 +29,12 @@ export function StartScreen({
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 pb-16">
-      <header className="flex items-center gap-2.5 py-5">
-        <Tobi className="size-9" />
-        <span className="text-xl font-bold tracking-tight">Teach Tobi</span>
+      <header className="flex items-center justify-between gap-3 py-5">
+        <span className="flex items-center gap-2.5">
+          <Tobi className="size-9" />
+          <span className="text-xl font-bold tracking-tight">Teach Tobi</span>
+        </span>
+        <SettingsMenu />
       </header>
 
       <main className="grid gap-10 pt-4 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-12">

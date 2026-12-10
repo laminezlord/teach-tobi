@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BrainMap } from "@/components/BrainMap";
+import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
 import { isComplete, studentTurns } from "@/lib/lesson";
 import { language } from "@/lib/languages";
@@ -141,6 +142,7 @@ export function LessonScreen({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <SettingsMenu />
           {voiceOk && (
             <button
               type="button"

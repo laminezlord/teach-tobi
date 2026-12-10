@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
 import { language } from "@/lib/languages";
 import type { Report } from "@/lib/types";
@@ -14,9 +15,12 @@ export function ReportScreen({
   const lang = language(report.language);
   return (
     <div dir={lang.dir} lang={lang.code} className="mx-auto w-full max-w-3xl px-5 pb-16">
-      <header className="flex items-center gap-2.5 py-5">
-        <Tobi mood="happy" className="size-9" />
-        <span className="text-xl font-bold tracking-tight">Teach Tobi</span>
+      <header className="flex items-center justify-between gap-3 py-5">
+        <span className="flex items-center gap-2.5">
+          <Tobi mood="happy" className="size-9" />
+          <span className="text-xl font-bold tracking-tight">Teach Tobi</span>
+        </span>
+        <SettingsMenu />
       </header>
 
       <main className="flex flex-col gap-8 pt-4">

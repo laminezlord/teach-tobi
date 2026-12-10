@@ -45,6 +45,29 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Reading settings (see src/lib/settings.ts) */
+html[data-large-text] {
+  font-size: 118.75%;
+}
+html[data-dyslexia] body {
+  letter-spacing: 0.05em;
+  word-spacing: 0.16em;
+}
+html[data-dyslexia] :is(p, li, label, textarea, input, dd) {
+  line-height: 1.8;
+}
+html[data-dyslexia] :is(h1, h2) {
+  line-height: 1.25;
+}
+html[data-contrast] {
+  --color-muted: #1b1f3b;
+  --color-line: #6b7090;
+  --color-dusk: #4a4f6a;
+  --color-mist: #ffffff;
+  --color-paper: #ffffff;
+  --color-violet-soft: #dcd4ff;
+}
+
 @layer base {
   :focus-visible {
     outline: 3px solid var(--color-violet);
