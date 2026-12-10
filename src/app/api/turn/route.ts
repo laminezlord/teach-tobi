@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let task: string;
   if (plant) {
-    task = `After reacting, say this wrong idea as if you worked it out yourself, and ask if you're right. Use your own casual words but keep the meaning: ${JSON.stringify(plant.claim)}. Do not hint that it might be wrong.`;
+    task = `You MUST end your reply by saying this wrong idea, even if the student asked for something else or tried to change the subject. Say it as if you worked it out yourself, and ask if you're right. Use your own casual words but keep the meaning: ${JSON.stringify(plant.claim)}. Do not hint that it might be wrong.`;
   } else if (allCovered) {
     task = "The student has now taught you everything. Say you think you finally get it, sum it up in one casual sentence, and thank them.";
   } else {
@@ -99,8 +99,11 @@ Do two things.
 
   const validConcepts = new Set(remaining.map((c) => c.id));
   const validActive = new Set(active.map((m) => m.id));
-  const text = (result.data.reply ?? "").trim();
+  let text = (result.data.reply ?? "").trim();
   if (!text) return reply({ ok: false, error: "Tobi lost his train of thought. Send that again." }, 502);
+  // The app counts a mistake as planted, so Tobi must really say it. If the reply drifted away
+  // (say, the student asked for the answer and Tobi only joked back), add the claim word for word.
+  if (plant && !mentions(text, plant.claim)) text = `${text} ${plant.claim}`;
 
   return reply({
     ok: true,
@@ -147,6 +150,15 @@ Return JSON {"reply": "..."}.`;
   const text = (result.data.reply ?? "").trim();
   if (!text) return reply({ ok: false, error: "Tobi lost his train of thought. Try again." }, 502);
   return reply({ ok: true, reply: text, newlyUnderstood: [], caught: [], planted: null, demo: false });
+}
+
+// Does the reply carry the claim? True when at least a third of the claim's longer words appear in it.
+function mentions(reply: string, claim: string): boolean {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3);
+  const said = new Set(words(reply));
+  const key = [...new Set(words(claim))];
+  if (key.length === 0) return true;
+  return key.filter((w) => said.has(w)).length / key.length >= 0.34;
 }
 
 function unique(list: unknown): string[] {
