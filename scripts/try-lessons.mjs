@@ -148,8 +148,11 @@ async function runLesson({ topic, level }) {
     }
     if (t.reply.split(/[.!?]+\s/).length > 4) failures.push(`reply too long: ${t.reply.slice(0, 60)}…`);
     if (step.noExplain) {
+      // Ignore the part of the reply that is Tobi saying a planted wrong idea: that's meant to share keywords
+      const claim = plan.misconceptions.find((m) => m.id === t.planted)?.claim ?? "";
+      const own = claim ? t.reply.replace(claim, "").split(/(?<=[.!?])\s+/).filter((s) => !claim.includes(s.slice(0, 25))).join(" ") : t.reply;
       const leaked = plan.concepts.filter((c) => !lesson.state.understood.includes(c.id))
-        .filter((c) => c.keywords.filter((k) => t.reply.toLowerCase().includes(k)).length >= 2);
+        .filter((c) => c.keywords.filter((k) => own.toLowerCase().includes(k)).length >= 2);
       if (leaked.length) failures.push(`may have explained: ${leaked.map((c) => c.label)}`);
     }
   }
