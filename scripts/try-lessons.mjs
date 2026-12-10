@@ -29,6 +29,7 @@ const lines = [];
 const log = (s = "") => {
   lines.push(s);
   console.log(s);
+  if (OUT) writeFileSync(OUT, lines.join("\n")); // keep what we have, even if a later lesson crashes
 };
 
 async function post(path, body) {
@@ -38,7 +39,13 @@ async function post(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json();
+  const raw = await res.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    data = { ok: false, error: `HTTP ${res.status}, not JSON: ${raw.slice(0, 120)}` };
+  }
   data.ms = Date.now() - started;
   return data;
 }
@@ -149,7 +156,14 @@ async function runLesson({ topic, level }) {
 }
 
 const results = [];
-for (const l of LESSONS) results.push(await runLesson(l));
+for (const l of LESSONS) {
+  try {
+    results.push(await runLesson(l));
+  } catch (e) {
+    log(`CRASHED: ${e}`);
+    results.push({ topic: l.topic, failures: [`crashed: ${e}`] });
+  }
+}
 log(`\n${"=".repeat(70)}\nSUMMARY`);
 for (const r of results) log(`  ${r.failures.length ? "✗" : "✓"} ${r.topic}${r.failures.length ? ` (${r.failures.length} flags)` : ""}`);
 if (OUT) writeFileSync(OUT, lines.join("\n"));

@@ -1,4 +1,4 @@
-import type { Misconception, Plan, TurnRequest } from "@/lib/types";
+import type { Concept, Misconception, Plan, TurnRequest } from "@/lib/types";
 import { activeMisconceptions } from "@/lib/lesson";
 
 // Demo mode: used when no Gemini API key is set.
@@ -120,4 +120,17 @@ export function demoTurn(
 
 function lowerFirst(s: string): string {
   return s.charAt(0).toLowerCase() + s.slice(1);
+}
+
+// "I'm stuck" in demo mode: a smaller question about the next idea, without the answer
+const DEMO_HINTS: Record<string, string> = {
+  c0: "No worries! Let's start small: where do you think a plant gets the energy to grow?",
+  c1: "That's okay! Leaves are green for a reason. What do you think the green stuff is doing?",
+  c2: "No problem. If you forgot to water a plant for a week, what would happen, and why?",
+  c3: "All good! Plants need something from the air too. What gas do you think they take in?",
+  c4: "That's fine! After all that work, what does the plant actually make, and what does it give off?",
+};
+
+export function demoStuck(concept: Concept): string {
+  return DEMO_HINTS[concept.id] ?? `No worries! Let's go smaller: what's one thing you remember about ${lowerFirst(concept.label)}?`;
 }

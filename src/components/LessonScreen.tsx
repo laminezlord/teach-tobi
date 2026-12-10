@@ -109,6 +109,33 @@ export function LessonScreen({
     }
   }
 
+  // "I'm stuck": Tobi asks an easier question about an idea that hasn't been taught yet
+  async function askForHint() {
+    if (waiting) return;
+    setError(null);
+    setWaiting(true);
+    try {
+      const res = await fetch("/api/turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan, messages, state, stuck: true }),
+      });
+      const data = (await res.json()) as TurnResponse;
+      if (!data.ok) throw new Error(data.error);
+      const next: Lesson = {
+        ...lesson,
+        messages: [...messages, { role: "note", text: "You asked Tobi for an easier question" }, { role: "tobi", text: data.reply }],
+      };
+      setLesson(next);
+      if (readAloud) speak(data.reply, speechLang);
+      onChange(next);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Tobi couldn't think of a question. Try again.");
+    } finally {
+      setWaiting(false);
+    }
+  }
+
   async function finish() {
     setFinishing(true);
     setError(null);
@@ -240,6 +267,20 @@ export function LessonScreen({
               <p role="alert" className="mb-2 text-sm text-flood">
                 {error ?? dictation.problem}
               </p>
+            )}
+            {!done && state.understood.length < plan.concepts.length && (
+              <button
+                type="button"
+                onClick={askForHint}
+                disabled={waiting}
+                className="mb-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-sm font-medium text-violet-deep hover:border-violet disabled:opacity-50"
+              >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01" />
+                  <circle cx="12" cy="12" r="9.5" />
+                </svg>
+                I&apos;m stuck
+              </button>
             )}
             <div className="flex items-end gap-2">
               <label className="sr-only" htmlFor="explain">
