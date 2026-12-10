@@ -1,0 +1,124 @@
+import { demoPlan } from "@/lib/demo";
+import { askJSON, hasKey, list, obj, str, strList, int } from "@/lib/gemini";
+import { LEVELS, TOPIC_MAX, type Plan, type PlanResponse } from "@/lib/types";
+
+// Turns a topic into a lesson plan: the key ideas to teach, and the mistakes Tobi will make on purpose.
+
+type RawPlan = {
+  error?: string;
+  title?: string;
+  opener?: string;
+  concepts?: { label?: string; explanation?: string; keywords?: string[] }[];
+  misconceptions?: { label?: string; claim?: string; correction?: string; keywords?: string[] }[];
+};
+
+const schema = obj(
+  {
+    error: str,
+    title: str,
+    opener: str,
+    concepts: list(obj({ label: str, explanation: str, keywords: strList })),
+    misconceptions: list(obj({ label: str, claim: str, correction: str, keywords: strList, conceptIndex: int })),
+  },
+  ["title", "opener", "concepts", "misconceptions"],
+);
+
+export async function POST(request: Request): Promise<Response> {
+  let body: { topic?: unknown; level?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return reply({ ok: false, error: "That didn't come through. Try again." }, 400);
+  }
+  const topic = typeof body.topic === "string" ? body.topic.replace(/\s+/g, " ").trim().slice(0, TOPIC_MAX) : "";
+  const level = LEVELS.includes(body.level as (typeof LEVELS)[number]) ? (body.level as string) : "Other";
+  if (topic.length < 2) return reply({ ok: false, error: "Type a topic to teach Tobi." }, 400);
+
+  if (!hasKey()) return reply({ ok: true, plan: demoPlan(level), demo: true });
+
+  const levelText =
+    level === "Other" ? "secondary school (ages 14 to 18)" : `${level} level (${levelHint(level)})`;
+
+  const prompt = `You are planning a short "learn by teaching" lesson. A student will explain a topic to Tobi, a friendly AI classmate who knows nothing about it yet. The plan is secret: only the app sees it.
+
+Topic: ${JSON.stringify(topic)}
+Level: ${levelText}
+
+Return JSON with:
+- title: the topic as a short, clear title (max 6 words).
+- concepts: exactly 5 key ideas a student must explain to show they really understand this topic at this level. Order them from most basic to most advanced. Each has:
+  - label: 2 to 5 words, as it would appear on a mind map.
+  - explanation: one sentence stating the correct idea, at this level.
+  - keywords: 3 to 6 lowercase words or short phrases a correct explanation would probably use.
+- misconceptions: exactly 2 common, believable mistakes real students make about this topic. Each has:
+  - label: the wrong idea as a short statement, 2 to 6 words, for a mind map. Example: "Food comes from soil".
+  - claim: Tobi saying the mistake as his own idea, in casual first person, as a question checking he's right. One or two sentences. Example: "Wait, so plants get their food from the soil, right?"
+  - correction: one sentence saying what is actually true.
+  - keywords: 3 to 6 lowercase words a student correcting it would probably use.
+  - conceptIndex: which concept (0 to 4) it relates to.
+- opener: Tobi's first message. Friendly and curious, admits he doesn't know the topic, and asks the student to start explaining. Max 2 short sentences. Don't explain anything yourself.
+
+If the topic is not something a student would study at school or for an exam, or it is harmful or inappropriate, return only {"error": "<one short friendly sentence saying Tobi can only learn school topics>"} with the other fields empty.`;
+
+  const result = await askJSON<RawPlan>(prompt, schema, 0.6);
+  if (!result.ok) return reply({ ok: false, error: result.error }, result.busy ? 429 : 502);
+
+  const raw = result.data;
+  if (raw.error) return reply({ ok: false, error: raw.error }, 422);
+
+  const concepts = (raw.concepts ?? [])
+    .filter((c) => c.label && c.explanation)
+    .slice(0, 6)
+    .map((c, i) => ({
+      id: `c${i}`,
+      label: c.label!.trim(),
+      explanation: c.explanation!.trim(),
+      keywords: (c.keywords ?? []).map((k) => k.toLowerCase()).slice(0, 6),
+    }));
+  const misconceptions = (raw.misconceptions ?? [])
+    .filter((m) => m.label && m.claim && m.correction)
+    .slice(0, 2)
+    .map((m, i) => ({
+      id: `m${i}`,
+      label: m.label!.trim(),
+      claim: m.claim!.trim(),
+      correction: m.correction!.trim(),
+      keywords: (m.keywords ?? []).map((k) => k.toLowerCase()).slice(0, 6),
+    }));
+
+  if (concepts.length < 3 || !raw.opener)
+    return reply({ ok: false, error: "Tobi couldn't get ready for that topic. Try wording it differently." }, 502);
+
+  const plan: Plan = {
+    topic,
+    level,
+    title: (raw.title || topic).trim(),
+    concepts,
+    misconceptions,
+    opener: raw.opener.trim(),
+  };
+  return reply({ ok: true, plan, demo: false });
+}
+
+function levelHint(level: string): string {
+  switch (level) {
+    case "SAT":
+      return "US college admissions test";
+    case "AP":
+      return "US Advanced Placement, first-year university level";
+    case "IB":
+      return "International Baccalaureate Diploma";
+    case "GCSE":
+      return "UK exams at age 16";
+    case "A-Level":
+      return "UK exams at age 18";
+    case "WAEC":
+      return "West African Senior School Certificate";
+    default:
+      return "secondary school";
+  }
+}
+
+function reply(body: PlanResponse, status = 200): Response {
+  return Response.json(body, { status });
+}

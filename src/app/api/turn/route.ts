@@ -1,0 +1,145 @@
+import { demoTurn } from "@/lib/demo";
+import { askJSON, hasKey, obj, str, strList } from "@/lib/gemini";
+import { activeMisconceptions, misconceptionToPlant, studentTurns } from "@/lib/lesson";
+import { MESSAGE_MAX, type Message, type Plan, type TurnRequest, type TurnResponse } from "@/lib/types";
+
+// One step of the lesson: judge what the student just explained, then write Tobi's reply.
+
+const schema = obj({ reply: str, newlyUnderstood: strList, caught: strList });
+
+export async function POST(request: Request): Promise<Response> {
+  let req: TurnRequest;
+  try {
+    req = sanitise(await request.json());
+  } catch {
+    return reply({ ok: false, error: "That didn't come through. Try again." }, 400);
+  }
+
+  const { plan, state, messages } = req;
+  const turn = studentTurns(messages);
+  if (turn === 0) return reply({ ok: false, error: "Explain something to Tobi first." }, 400);
+
+  const plant = misconceptionToPlant(plan, state, turn);
+
+  if (!hasKey()) {
+    const out = demoTurn(req, plant);
+    return reply({ ok: true, ...out, planted: plant?.id ?? null, demo: true });
+  }
+
+  const active = activeMisconceptions(plan, state);
+  const understood = new Set(state.understood);
+  const remaining = plan.concepts.filter((c) => !understood.has(c.id));
+  const allCovered = remaining.length === 0 && active.length === 0 && !plant;
+
+  const transcript = messages
+    .filter((m) => m.role !== "note")
+    .slice(-16)
+    .map((m) => `${m.role === "tobi" ? "Tobi" : "Student"}: ${m.text}`)
+    .join("\n");
+
+  let task: string;
+  if (plant) {
+    task = `After reacting, say this wrong idea as if you worked it out yourself, and ask if you're right. Use your own casual words but keep the meaning: ${JSON.stringify(plant.claim)}. Do not hint that it might be wrong.`;
+  } else if (allCovered) {
+    task = "The student has now taught you everything. Say you think you finally get it, sum it up in one casual sentence, and thank them.";
+  } else {
+    task = "Then ask ONE question that nudges the student toward a key idea that is not understood yet. Don't give away the answer in your question.";
+  }
+
+  const prompt = `You are Tobi, a friendly, curious classmate who is learning "${plan.title}" for the first time. The student is teaching you. You are not a teacher and you don't know the answers.
+
+SECRET LESSON PLAN (never reveal it, never mention ids):
+Key ideas:
+${plan.concepts.map((c) => `${c.id}: ${c.label}. ${c.explanation}${understood.has(c.id) ? " [already understood]" : ""}`).join("\n")}
+Mistakes you currently believe:
+${active.length ? active.map((m) => `${m.id}: you believe "${m.claim}". The truth: ${m.correction}`).join("\n") : "none"}
+
+CONVERSATION SO FAR:
+${transcript}
+
+Do two things.
+
+1. Judge the student's latest message, using the conversation for context.
+- newlyUnderstood: ids of key ideas (not already understood) that the student has now explained correctly, clearly enough that a classmate would get it. Be fair but not generous: just naming a term without explaining it does not count, and wrong explanations do not count.
+- caught: ids of mistakes you currently believe that the student has clearly said are wrong AND explained what is actually true. Otherwise empty.
+
+2. Write Tobi's reply.
+- Max 3 short sentences. Casual, warm, curious, like a teenager in class. No lists, no headings, no emojis.
+- First react to what the student just said, in your own words, like you're checking you got it.
+- If the student caught your mistake, say "ohh" or similar, and say what you now understand instead.
+- If the student said something wrong or confusing, believe it a little but sound unsure, and ask a question that might help them notice. Never correct them directly and never give the answer.
+- ${task}
+- Never lecture, never explain the topic yourself, never say you are an AI.`;
+
+  const result = await askJSON<{ reply?: string; newlyUnderstood?: string[]; caught?: string[] }>(prompt, schema, 0.8);
+  if (!result.ok) return reply({ ok: false, error: result.error }, result.busy ? 429 : 502);
+
+  const validConcepts = new Set(remaining.map((c) => c.id));
+  const validActive = new Set(active.map((m) => m.id));
+  const text = (result.data.reply ?? "").trim();
+  if (!text) return reply({ ok: false, error: "Tobi lost his train of thought. Send that again." }, 502);
+
+  return reply({
+    ok: true,
+    reply: text,
+    newlyUnderstood: unique(result.data.newlyUnderstood).filter((id) => validConcepts.has(id)),
+    caught: unique(result.data.caught).filter((id) => validActive.has(id)),
+    planted: plant?.id ?? null,
+    demo: false,
+  });
+}
+
+function unique(list: unknown): string[] {
+  return Array.isArray(list) ? [...new Set(list.filter((x): x is string => typeof x === "string"))] : [];
+}
+
+// Only keep what we expect, so a tampered request can't inject huge or odd data into the prompt
+function sanitise(body: unknown): TurnRequest {
+  const b = body as Partial<TurnRequest>;
+  const p = b.plan as Plan;
+  if (!p || !Array.isArray(p.concepts) || !Array.isArray(p.misconceptions)) throw new Error("bad plan");
+  const cut = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : "");
+  const plan: Plan = {
+    topic: cut(p.topic, 80),
+    level: cut(p.level, 20),
+    title: cut(p.title, 80),
+    opener: cut(p.opener, 400),
+    concepts: p.concepts.slice(0, 6).map((c, i) => ({
+      id: `c${i}`,
+      label: cut(c.label, 80),
+      explanation: cut(c.explanation, 300),
+      keywords: Array.isArray(c.keywords) ? c.keywords.slice(0, 6).map((k) => cut(k, 40)) : [],
+    })),
+    misconceptions: p.misconceptions.slice(0, 2).map((m, i) => ({
+      id: `m${i}`,
+      label: cut(m.label, 80),
+      claim: cut(m.claim, 300),
+      correction: cut(m.correction, 300),
+      keywords: Array.isArray(m.keywords) ? m.keywords.slice(0, 6).map((k) => cut(k, 40)) : [],
+    })),
+  };
+  const messages: Message[] = (Array.isArray(b.messages) ? b.messages : [])
+    .slice(-40)
+    .filter((m) => m && (m.role === "tobi" || m.role === "student" || m.role === "note"))
+    .map((m) => ({ role: m.role, text: cut(m.text, MESSAGE_MAX) }));
+  const s = b.state ?? { understood: [], planted: [], caught: [] };
+  const ids = (list: unknown) => (Array.isArray(list) ? list.filter((x): x is string => typeof x === "string").slice(0, 10) : []);
+  return {
+    plan,
+    messages,
+    state: {
+      understood: ids(s.understood),
+      caught: ids(s.caught),
+      planted: Array.isArray(s.planted)
+        ? s.planted
+            .filter((x) => x && typeof x.id === "string")
+            .slice(0, 2)
+            .map((x) => ({ id: x.id, turn: Number(x.turn) || 0 }))
+        : [],
+    },
+  };
+}
+
+function reply(body: TurnResponse, status = 200): Response {
+  return Response.json(body, { status });
+}
