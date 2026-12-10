@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { BrainMap } from "@/components/BrainMap";
 import { Tobi } from "@/components/Tobi";
 import { isComplete, studentTurns } from "@/lib/lesson";
+import { canListen, canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
+import { loadFlag, saveFlag } from "@/lib/storage";
 import { MESSAGE_MAX, type Lesson, type Message, type TurnResponse } from "@/lib/types";
 
 export function LessonScreen({
@@ -24,8 +26,24 @@ export function LessonScreen({
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const endRef = useRef<HTMLDivElement>(null);
+  const [readAloud, setReadAloud] = useState(() => canSpeak() && loadFlag("readAloud"));
+  const [micOk] = useState(canListen);
+  const [voiceOk] = useState(canSpeak);
 
   const { plan, state, messages } = lesson;
+  const speechLang = "en-GB";
+  const dictation = useDictation({ lang: speechLang, text, setText });
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  function toggleReadAloud() {
+    const on = !readAloud;
+    setReadAloud(on);
+    saveFlag("readAloud", on);
+    if (!on) return stopSpeaking();
+    const last = [...messages].reverse().find((m) => m.role === "tobi");
+    if (last) speak(last.text, speechLang);
+  }
   const turns = studentTurns(messages);
   const done = isComplete(lesson);
 
@@ -37,6 +55,7 @@ export function LessonScreen({
   async function send() {
     const said = text.trim().slice(0, MESSAGE_MAX);
     if (!said || waiting) return;
+    dictation.stop();
     const before = lesson;
     const asked: Lesson = { ...lesson, messages: [...lesson.messages, { role: "student", text: said }] };
     setLesson(asked);
@@ -75,6 +94,7 @@ export function LessonScreen({
         },
       };
       setLesson(next);
+      if (readAloud) speak(data.reply, speechLang);
       setFresh(new Set([...data.newlyUnderstood, ...data.caught, ...(data.planted ? [data.planted] : [])]));
       onChange(next);
     } catch (e) {
@@ -118,14 +138,28 @@ export function LessonScreen({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={finish}
-          disabled={turns === 0 || waiting || finishing}
-          className="min-h-10 shrink-0 rounded-xl border-2 border-violet px-4 text-sm font-semibold text-violet disabled:opacity-40"
-        >
-          {finishing ? "Writing report…" : "End lesson"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {voiceOk && (
+            <button
+              type="button"
+              onClick={toggleReadAloud}
+              aria-pressed={readAloud}
+              title={readAloud ? "Tobi reads aloud: on" : "Tobi reads aloud: off"}
+              className="flex min-h-10 items-center gap-2 rounded-xl border-2 border-line bg-white px-3 text-sm font-semibold text-ink aria-pressed:border-violet aria-pressed:bg-violet-soft aria-pressed:text-violet-deep"
+            >
+              <SpeakerIcon on={readAloud} />
+              <span className="sr-only sm:not-sr-only">Read aloud</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={finish}
+            disabled={turns === 0 || waiting || finishing}
+            className="min-h-10 rounded-xl border-2 border-violet px-4 text-sm font-semibold text-violet disabled:opacity-40"
+          >
+            {finishing ? "Writing report…" : "End lesson"}
+          </button>
+        </div>
       </header>
       {/* On phones the brain map folds away so the chat has room */}
       <details className="group pb-3 lg:hidden">
@@ -198,9 +232,9 @@ export function LessonScreen({
               void send();
             }}
           >
-            {error && (
+            {(error || dictation.problem) && (
               <p role="alert" className="mb-2 text-sm text-flood">
-                {error}
+                {error ?? dictation.problem}
               </p>
             )}
             <div className="flex items-end gap-2">
@@ -219,9 +253,24 @@ export function LessonScreen({
                 }}
                 rows={2}
                 maxLength={MESSAGE_MAX}
-                placeholder="Explain it to Tobi…"
+                placeholder={dictation.listening ? "Listening… say it out loud" : "Explain it to Tobi…"}
                 className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border-2 border-line bg-white px-4 py-3 leading-snug placeholder:text-dusk focus:border-violet focus:outline-none focus-visible:outline-none"
               />
+              {micOk && (
+                <button
+                  type="button"
+                  onClick={dictation.listening ? dictation.stop : dictation.start}
+                  aria-pressed={dictation.listening}
+                  aria-label={dictation.listening ? "Stop listening" : "Speak to Tobi"}
+                  title={dictation.listening ? "Stop listening" : "Speak to Tobi"}
+                  className="relative grid size-12 shrink-0 place-items-center rounded-2xl border-2 border-line bg-white text-violet aria-pressed:border-flood aria-pressed:bg-flood aria-pressed:text-white"
+                >
+                  {dictation.listening && (
+                    <span className="absolute inset-0 animate-ping rounded-2xl bg-flood/40 motion-reduce:hidden" aria-hidden="true" />
+                  )}
+                  <MicIcon />
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={!text.trim() || waiting}
@@ -261,5 +310,23 @@ function Bubble({ message }: { message: Message }) {
         {message.text}
       </p>
     </li>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="relative size-5" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
+}
+
+function SpeakerIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      {on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}
+    </svg>
   );
 }

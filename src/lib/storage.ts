@@ -41,3 +41,12 @@ export function loadHistory(): Report[] {
 export function addReport(report: Report) {
   write(HISTORY, [report, ...loadHistory().filter((r) => r.lessonId !== report.lessonId)].slice(0, 20));
 }
+
+// Small on/off preferences, like "Tobi reads aloud"
+export function loadFlag(name: string): boolean {
+  return read<boolean>(`tobi:${name}`) === true;
+}
+
+export function saveFlag(name: string, on: boolean) {
+  write(`tobi:${name}`, on);
+}
