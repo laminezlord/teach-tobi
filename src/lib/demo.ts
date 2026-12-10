@@ -79,7 +79,10 @@ export function demoTurn(
   const { plan, state, messages } = req;
   const last = [...messages].reverse().find((m) => m.role === "student")?.text ?? "";
 
+  // A bare name-drop ("it's about sunlight") isn't an explanation, so ask for a real sentence
+  const explained = last.trim().split(/\s+/).length >= 7;
   const newlyUnderstood = plan.concepts
+    .filter(() => explained)
     .filter((c) => !state.understood.includes(c.id))
     .filter((c) => hits(last, c.keywords) >= Math.min(2, c.keywords.length))
     .map((c) => c.id);

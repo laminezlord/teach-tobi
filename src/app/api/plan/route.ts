@@ -47,20 +47,20 @@ Level: ${levelText}
 Return JSON with:
 - title: the topic as a short, clear title (max 6 words).
 - concepts: exactly 5 key ideas a student must explain to show they really understand this topic at this level. Order them from most basic to most advanced. Each has:
-  - label: 2 to 5 words, as it would appear on a mind map.
-  - explanation: one sentence stating the correct idea, at this level.
+  - label: 2 to 5 words, as it would appear on a mind map. Name the idea, don't state it (e.g. "Role of chlorophyll", not "Chlorophyll absorbs light").
+  - explanation: one sentence stating the correct idea, at this level. It must be factually correct and match what this exam expects; prefer the standard textbook statement over a clever one. No idea may simply repeat another.
   - keywords: 3 to 6 lowercase words or short phrases a correct explanation would probably use.
-- misconceptions: exactly 2 common, believable mistakes real students make about this topic. Each has:
+- misconceptions: exactly 2 mistakes that real students at this level genuinely and commonly make about this topic, the kind a teacher or examiner would recognise. Each must be clearly wrong, but sound reasonable to someone half-understanding the topic. No trick questions, no absurd claims, no mistakes about obscure details, and each about a different key idea. Each has:
   - label: the wrong idea as a short statement, 2 to 6 words, for a mind map. Example: "Food comes from soil".
-  - claim: Tobi saying the mistake as his own idea, in casual first person, as a question checking he's right. One or two sentences. Example: "Wait, so plants get their food from the soil, right?"
+  - claim: Tobi saying the mistake as his own idea, in casual first person, as a question checking he's right. One or two sentences. It must state the wrong idea plainly, without hedging words that make it accidentally true. Example: "Wait, so plants get their food from the soil, right?"
   - correction: one sentence saying what is actually true.
   - keywords: 3 to 6 lowercase words a student correcting it would probably use.
   - conceptIndex: which concept (0 to 4) it relates to.
-- opener: Tobi's first message. Friendly and curious, admits he doesn't know the topic, and asks the student to start explaining. Max 2 short sentences. Don't explain anything yourself.
+- opener: Tobi's first message. Friendly and curious, admits he doesn't know the topic, and asks the student to start explaining. Max 2 short sentences. Don't explain anything or hint at any key idea yourself.
 
 If the topic is not something a student would study at school or for an exam, or it is harmful or inappropriate, return only {"error": "<one short friendly sentence saying Tobi can only learn school topics>"} with the other fields empty.`;
 
-  const result = await askJSON<RawPlan>(prompt, schema, 0.6);
+  const result = await askJSON<RawPlan>(prompt, schema, 0.4);
   if (!result.ok) return reply({ ok: false, error: result.error }, result.busy ? 429 : 502);
 
   const raw = result.data;
