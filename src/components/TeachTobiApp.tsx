@@ -13,7 +13,7 @@ type Stage =
   | { name: "start"; error?: string }
   | { name: "preparing"; topic: string }
   | { name: "lesson"; lesson: Lesson }
-  | { name: "report"; report: Report; topic: string; level: string };
+  | { name: "report"; report: Report; topic: string; level: string; language: string };
 
 // Lessons are saved in the browser, so wait until we're in the browser before showing anything
 export function TeachTobiApp() {
@@ -31,13 +31,13 @@ function App() {
   const [saved, setSaved] = useState<Lesson | null>(() => loadCurrent());
   const [history, setHistory] = useState<Report[]>(() => loadHistory());
 
-  async function start(topic: string, level: string) {
+  async function start(topic: string, level: string, language: string) {
     setStage({ name: "preparing", topic });
     try {
       const res = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, level }),
+        body: JSON.stringify({ topic, level, language }),
       });
       const data = (await res.json()) as PlanResponse;
       if (!data.ok) {
@@ -73,7 +73,13 @@ function App() {
       saveCurrent(null);
       setSaved(null);
       setHistory(loadHistory());
-      setStage({ name: "report", report: data.report, topic: lesson.plan.topic, level: lesson.plan.level });
+      setStage({
+        name: "report",
+        report: data.report,
+        topic: lesson.plan.topic,
+        level: lesson.plan.level,
+        language: lesson.plan.language ?? "en",
+      });
       return null;
     } catch {
       return "Couldn't reach Tobi. Check your connection and try again.";
@@ -128,7 +134,7 @@ function App() {
       return (
         <ReportScreen
           report={stage.report}
-          onAgain={() => start(stage.topic, stage.level)}
+          onAgain={() => start(stage.topic, stage.level, stage.language)}
           onNew={() => setStage({ name: "start" })}
         />
       );

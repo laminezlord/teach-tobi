@@ -1,4 +1,5 @@
 import { Tobi } from "@/components/Tobi";
+import { language } from "@/lib/languages";
 import type { Report } from "@/lib/types";
 
 export function ReportScreen({
@@ -10,8 +11,9 @@ export function ReportScreen({
   onAgain: () => void;
   onNew: () => void;
 }) {
+  const lang = language(report.language);
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 pb-16">
+    <div dir={lang.dir} lang={lang.code} className="mx-auto w-full max-w-3xl px-5 pb-16">
       <header className="flex items-center gap-2.5 py-5">
         <Tobi mood="happy" className="size-9" />
         <span className="text-xl font-bold tracking-tight">Teach Tobi</span>

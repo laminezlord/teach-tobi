@@ -8,6 +8,7 @@ export function demoPlan(level: string): Plan {
   return {
     topic: "Photosynthesis",
     level,
+    language: "en",
     title: "Photosynthesis",
     opener: "Okay, I'm ready! I keep hearing about photosynthesis but I honestly have no idea what it is. What even is it?",
     concepts: [

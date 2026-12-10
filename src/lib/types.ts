@@ -19,6 +19,7 @@ export type Misconception = {
 export type Plan = {
   topic: string;
   level: string;
+  language?: string; // code from LANGUAGES; missing means English (lessons saved before languages existed)
   title: string;
   concepts: Concept[];
   misconceptions: Misconception[];
@@ -58,6 +59,7 @@ export type Report = {
   strengths: string[];
   revise: { label: string; detail: string }[];
   finishedAt: string;
+  language?: string;
 };
 
 export const LEVELS = ["SAT", "AP", "IB", "GCSE", "A-Level", "WAEC", "Other"] as const;

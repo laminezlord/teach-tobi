@@ -1,4 +1,5 @@
 import { askJSON, hasKey, obj, str, strList } from "@/lib/gemini";
+import { language, languageRule } from "@/lib/languages";
 import { score } from "@/lib/lesson";
 import type { Lesson, Report, ReportResponse } from "@/lib/types";
 
@@ -46,7 +47,7 @@ Tobi's planted mistakes they missed: ${missed.map((m) => m.correction).join(" | 
 What the student wrote:
 ${studentText || "(nothing)"}
 
-Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain English, no emojis:
+Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain words, no emojis. ${languageRule(plan.language)}
 - summary: 2 sentences. What their teaching shows they understand, and the single most useful thing to work on next.
 - strengths: 1 to 3 short sentences, each naming something specific they explained well, quoting their idea in your own words.`,
       obj({ summary: str, strengths: strList }),
@@ -72,6 +73,7 @@ Write JSON for their report, speaking directly to the student ("you"), warm but 
     strengths,
     revise,
     finishedAt: new Date().toISOString(),
+    language: language(plan.language).code,
   };
   return reply({ ok: true, report });
 }

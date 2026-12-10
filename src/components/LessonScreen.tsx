@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BrainMap } from "@/components/BrainMap";
 import { Tobi } from "@/components/Tobi";
 import { isComplete, studentTurns } from "@/lib/lesson";
+import { language } from "@/lib/languages";
 import { canListen, canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
 import { loadFlag, saveFlag } from "@/lib/storage";
 import { MESSAGE_MAX, type Lesson, type Message, type TurnResponse } from "@/lib/types";
@@ -31,7 +32,8 @@ export function LessonScreen({
   const [voiceOk] = useState(canSpeak);
 
   const { plan, state, messages } = lesson;
-  const speechLang = "en-GB";
+  const lang = language(plan.language);
+  const speechLang = lang.speech;
   const dictation = useDictation({ lang: speechLang, text, setText });
 
   useEffect(() => () => stopSpeaking(), []);
@@ -117,7 +119,7 @@ export function LessonScreen({
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-5">
+    <div dir={lang.dir} lang={lang.code} className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-5">
       <div className="sticky top-0 z-10 -mx-4 border-b border-line bg-paper px-4 sm:-mx-5 sm:px-5">
       <header className="flex items-center justify-between gap-3 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -127,7 +129,7 @@ export function LessonScreen({
             aria-label="Back to start"
             className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ink shadow-[0_1px_0_var(--color-line)]"
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="size-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
@@ -199,7 +201,7 @@ export function LessonScreen({
             {waiting && (
               <li className="flex items-end gap-2.5">
                 <Tobi mood="thinking" className="size-9 shrink-0" />
-                <p className="think flex gap-1 rounded-2xl rounded-bl-md bg-white px-4 py-3 text-xl text-violet shadow-[0_1px_0_var(--color-line)]">
+                <p className="think flex gap-1 rounded-2xl rounded-es-md bg-white px-4 py-3 text-xl text-violet shadow-[0_1px_0_var(--color-line)]">
                   <span>•</span>
                   <span>•</span>
                   <span>•</span>
@@ -296,7 +298,7 @@ function Bubble({ message }: { message: Message }) {
   }
   if (message.role === "student") {
     return (
-      <li className="max-w-[85%] self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-violet px-4 py-3 leading-relaxed text-white">
+      <li className="max-w-[85%] self-end whitespace-pre-wrap rounded-2xl rounded-ee-md bg-violet px-4 py-3 leading-relaxed text-white">
         <span className="sr-only">You: </span>
         {message.text}
       </li>
@@ -305,7 +307,7 @@ function Bubble({ message }: { message: Message }) {
   return (
     <li className="flex max-w-[90%] items-end gap-2.5">
       <Tobi className="size-9 shrink-0" />
-      <p className="whitespace-pre-wrap rounded-2xl rounded-bl-md bg-white px-4 py-3 leading-relaxed shadow-[0_1px_0_var(--color-line)]">
+      <p className="whitespace-pre-wrap rounded-2xl rounded-es-md bg-white px-4 py-3 leading-relaxed shadow-[0_1px_0_var(--color-line)]">
         <span className="sr-only">Tobi: </span>
         {message.text}
       </p>

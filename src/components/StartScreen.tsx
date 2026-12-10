@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Tobi } from "@/components/Tobi";
+import { LANGUAGES } from "@/lib/languages";
+import { loadLanguage, saveLanguage } from "@/lib/storage";
 import { LEVELS, TOPIC_MAX, type Lesson, type Report } from "@/lib/types";
 
 const EXAMPLES = ["Photosynthesis", "Supply and demand", "Newton's laws of motion", "The causes of World War I", "Pythagoras' theorem"];
@@ -16,11 +18,12 @@ export function StartScreen({
   error?: string;
   inProgress: Lesson | null;
   history: Report[];
-  onStart: (topic: string, level: string) => void;
+  onStart: (topic: string, level: string, language: string) => void;
   onResume: () => void;
 }) {
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<string>("Other");
+  const [lang, setLang] = useState<string>(loadLanguage);
   const ready = topic.trim().length >= 2;
 
   return (
@@ -82,7 +85,7 @@ export function StartScreen({
             className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-[0_1px_0_var(--color-line),0_12px_40px_-20px_rgb(27_31_59/0.25)]"
             onSubmit={(e) => {
               e.preventDefault();
-              if (ready) onStart(topic.trim(), level);
+              if (ready) onStart(topic.trim(), level, lang);
             }}
           >
             <label className="flex flex-col gap-2">
@@ -130,6 +133,29 @@ export function StartScreen({
                 ))}
               </div>
             </fieldset>
+
+            <label className="flex flex-col gap-2">
+              <span className="font-semibold">Tobi learns in</span>
+              <span className="relative">
+                <select
+                  value={lang}
+                  onChange={(e) => {
+                    setLang(e.target.value);
+                    saveLanguage(e.target.value);
+                  }}
+                  className="min-h-12 w-full appearance-none rounded-xl border-2 border-line bg-white px-4 pe-10 font-medium focus:border-violet focus:outline-none focus-visible:outline-none"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code} lang={l.code}>
+                      {l.code === "en" ? l.native : `${l.native} (${l.name})`}
+                    </option>
+                  ))}
+                </select>
+                <svg viewBox="0 0 24 24" className="pointer-events-none absolute end-3.5 top-1/2 size-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </span>
+            </label>
 
             {error && (
               <p role="alert" className="rounded-xl bg-flood/10 px-4 py-3 text-flood">

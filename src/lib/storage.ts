@@ -42,6 +42,15 @@ export function addReport(report: Report) {
   write(HISTORY, [report, ...loadHistory().filter((r) => r.lessonId !== report.lessonId)].slice(0, 20));
 }
 
+// The language the student last picked
+export function loadLanguage(): string {
+  return read<string>("tobi:language") ?? "en";
+}
+
+export function saveLanguage(code: string) {
+  write("tobi:language", code);
+}
+
 // Small on/off preferences, like "Tobi reads aloud"
 export function loadFlag(name: string): boolean {
   return read<boolean>(`tobi:${name}`) === true;

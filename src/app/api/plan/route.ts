@@ -1,5 +1,6 @@
 import { demoPlan } from "@/lib/demo";
 import { askJSON, hasKey, list, obj, str, strList, int } from "@/lib/gemini";
+import { language, languageRule } from "@/lib/languages";
 import { LEVELS, TOPIC_MAX, type Plan, type PlanResponse } from "@/lib/types";
 
 // Turns a topic into a lesson plan: the key ideas to teach, and the mistakes Tobi will make on purpose.
@@ -24,7 +25,7 @@ const schema = obj(
 );
 
 export async function POST(request: Request): Promise<Response> {
-  let body: { topic?: unknown; level?: unknown };
+  let body: { topic?: unknown; level?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -32,6 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const topic = typeof body.topic === "string" ? body.topic.replace(/\s+/g, " ").trim().slice(0, TOPIC_MAX) : "";
   const level = LEVELS.includes(body.level as (typeof LEVELS)[number]) ? (body.level as string) : "Other";
+  const lang = language(body.language);
   if (topic.length < 2) return reply({ ok: false, error: "Type a topic to teach Tobi." }, 400);
 
   if (!hasKey()) return reply({ ok: true, plan: demoPlan(level), demo: true });
@@ -43,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
 
 Topic: ${JSON.stringify(topic)}
 Level: ${levelText}
+Language: ${languageRule(lang.code)} This includes the title, labels, explanations, claims, corrections, keywords and opener. The topic may be typed in any language.
 
 Return JSON with:
 - title: the topic as a short, clear title (max 6 words).
@@ -96,6 +99,7 @@ If the topic is not something a student would study at school or for an exam, or
   const plan: Plan = {
     topic,
     level,
+    language: lang.code,
     title: (raw.title || topic).trim(),
     concepts,
     misconceptions,
