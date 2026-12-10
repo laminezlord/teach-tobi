@@ -10,10 +10,11 @@
     "try-lessons": "node scripts/try-lessons.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/lexend": "^5.2.0",
+    "html-to-image": "^1.11.13",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "@fontsource-variable/lexend": "^5.2.0"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

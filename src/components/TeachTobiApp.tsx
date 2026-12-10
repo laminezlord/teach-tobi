@@ -13,7 +13,7 @@ type Stage =
   | { name: "start"; error?: string }
   | { name: "preparing"; topic: string }
   | { name: "lesson"; lesson: Lesson }
-  | { name: "report"; report: Report; topic: string; level: string; language: string };
+  | { name: "report"; report: Report; topic: string; level: string; language: string; lesson?: Lesson };
 
 // Lessons are saved in the browser, so wait until we're in the browser before showing anything
 export function TeachTobiApp() {
@@ -79,6 +79,7 @@ function App() {
         topic: lesson.plan.topic,
         level: lesson.plan.level,
         language: lesson.plan.language ?? "en",
+        lesson,
       });
       return null;
     } catch {
@@ -134,6 +135,7 @@ function App() {
       return (
         <ReportScreen
           report={stage.report}
+          map={stage.lesson && { plan: stage.lesson.plan, state: stage.lesson.state }}
           onAgain={() => start(stage.topic, stage.level, stage.language)}
           onNew={() => setStage({ name: "start" })}
         />
