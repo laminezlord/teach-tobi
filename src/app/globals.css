@@ -31,6 +31,8 @@
   --color-sun: #ffe45c;
   --color-sun-deep: #5c4a00;
   --color-flood: #c8372f;
+  --color-flood-deep: #a8281f; /* error text on a pale red background (6:1) */
+  --color-hint: #686d8c; /* placeholder text (5:1 on white) */
 
   --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
 }
@@ -66,6 +68,7 @@ html[data-contrast] {
   --color-mist: #ffffff;
   --color-paper: #ffffff;
   --color-violet-soft: #dcd4ff;
+  --color-hint: #4a4f6a;
 }
 
 @layer base {
@@ -147,6 +150,12 @@ html[data-contrast] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .map-pop,
   .map-draw,
   .map-ring,

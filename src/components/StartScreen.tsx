@@ -127,7 +127,7 @@ export function StartScreen({
                 onChange={(e) => setTopic(e.target.value)}
                 maxLength={TOPIC_MAX}
                 placeholder="e.g. Photosynthesis"
-                className="min-h-14 rounded-xl border-2 border-line px-4 text-lg placeholder:text-dusk focus:border-violet focus:outline-none focus-visible:outline-none"
+                className="min-h-14 rounded-xl border-2 border-line px-4 text-lg placeholder:text-hint focus:border-violet focus:outline-none focus:ring-4 focus:ring-violet/30 focus-visible:outline-none"
               />
             </label>
 
@@ -175,7 +175,7 @@ export function StartScreen({
                     setLang(e.target.value);
                     saveLanguage(e.target.value);
                   }}
-                  className="min-h-12 w-full appearance-none rounded-xl border-2 border-line bg-white px-4 pe-10 font-medium focus:border-violet focus:outline-none focus-visible:outline-none"
+                  className="min-h-12 w-full appearance-none rounded-xl border-2 border-line bg-white px-4 pe-10 font-medium focus:border-violet focus:outline-none focus:ring-4 focus:ring-violet/30 focus-visible:outline-none"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code} lang={l.code}>
@@ -190,7 +190,7 @@ export function StartScreen({
             </label>
 
             {error && (
-              <p role="alert" className="rounded-xl bg-flood/10 px-4 py-3 text-flood">
+              <p role="alert" className="rounded-xl bg-flood/10 px-4 py-3 text-flood-deep">
                 {error}
               </p>
             )}

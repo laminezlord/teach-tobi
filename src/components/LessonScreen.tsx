@@ -263,7 +263,7 @@ export function LessonScreen({
             }}
           >
             {(error || dictation.problem) && (
-              <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-flood/10 px-3 py-2 text-sm text-flood">
+              <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-flood/10 px-3 py-2 text-sm text-flood-deep">
                 <span>{error ?? dictation.problem}</span>
                 {error && retry && (
                   <button
@@ -322,7 +322,7 @@ export function LessonScreen({
                 disabled={atLimit}
                 maxLength={MESSAGE_MAX}
                 placeholder={dictation.listening ? "Listening… say it out loud" : "Explain it to Tobi…"}
-                className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border-2 border-line bg-white px-4 py-3 leading-snug placeholder:text-dusk focus:border-violet focus:outline-none focus-visible:outline-none"
+                className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border-2 border-line bg-white px-4 py-3 leading-snug placeholder:text-hint focus:border-violet focus:outline-none focus:ring-4 focus:ring-violet/30 focus-visible:outline-none"
               />
               {micOk && (
                 <button
