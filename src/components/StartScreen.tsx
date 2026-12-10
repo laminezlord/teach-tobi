@@ -49,6 +49,33 @@ export function StartScreen({
             Tobi is an AI classmate who doesn&apos;t get it yet. Explain any topic to him, catch the
             mistakes he makes on purpose, and find out what you really understand before the exam does.
           </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onStart("Photosynthesis", "GCSE", lang)}
+              className="inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink px-6 text-lg font-semibold text-white shadow-[0_4px_0_#000] transition active:translate-y-1 active:shadow-none motion-reduce:transition-none"
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z" />
+              </svg>
+              Try a 2-minute demo
+            </button>
+            <span className="text-sm text-muted">Teach Tobi GCSE photosynthesis, no setup.</span>
+          </div>
+          <ul className="flex flex-col gap-2 border-s-4 border-violet-soft ps-4" aria-label="Why teaching works better than rereading">
+            <li>
+              <strong className="font-semibold">Rereading feels like learning</strong>{" "}
+              <span className="text-muted">because the words look familiar. Explaining makes you rebuild the idea yourself.</span>
+            </li>
+            <li>
+              <strong className="font-semibold">Gaps show up straight away.</strong>{" "}
+              <span className="text-muted">If you can&apos;t explain a step, you&apos;ve found exactly what to revise.</span>
+            </li>
+            <li>
+              <strong className="font-semibold">Catching a mistake</strong>{" "}
+              <span className="text-muted">checks you know why the right answer is right, not just what it is.</span>
+            </li>
+          </ul>
           <ol className="mt-2 flex flex-col gap-4">
             {[
               ["Pick a topic", "Anything you're revising. Tobi starts out knowing nothing."],
