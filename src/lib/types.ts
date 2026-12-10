@@ -13,6 +13,7 @@ export type Misconception = {
   claim: string; // Tobi's wrong belief, in his own words
   correction: string; // what's actually true
   keywords: string[];
+  concept?: string; // the key idea this mistake is about, for the brain map
 };
 
 export type Plan = {

@@ -139,7 +139,7 @@ export function LessonScreen({
           </span>
         </summary>
         <div className="mt-2 max-h-[60dvh] overflow-y-auto">
-          <BrainMap plan={plan} state={state} fresh={fresh} />
+          <BrainMap plan={plan} state={state} fresh={fresh} heading={false} />
         </div>
       </details>
       </div>
@@ -150,7 +150,7 @@ export function LessonScreen({
         </p>
       )}
 
-      <div className="grid flex-1 gap-5 py-4 lg:grid-cols-[1fr_360px] lg:gap-8">
+      <div className="grid flex-1 gap-5 py-4 lg:grid-cols-[1fr_400px] lg:gap-8">
         <aside className="hidden lg:order-2 lg:block">
           <div className="lg:sticky lg:top-24">
             <BrainMap plan={plan} state={state} fresh={fresh} />

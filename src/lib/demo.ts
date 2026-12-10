@@ -49,6 +49,7 @@ export function demoPlan(level: string): Plan {
         claim: "Wait, so plants basically get their food from the soil, right? Like the soil is their dinner?",
         correction: "Soil gives water and minerals, but the food (glucose) is made in the leaves by photosynthesis.",
         keywords: ["soil", "leaves", "glucose", "make", "minerals"],
+        concept: "c0",
       },
       {
         id: "m1",
@@ -56,6 +57,7 @@ export function demoPlan(level: string): Plan {
         claim: "So I guess plants only breathe in carbon dioxide and never use oxygen at all?",
         correction: "Plants also respire all the time, using oxygen, even though photosynthesis releases more oxygen in daylight.",
         keywords: ["respire", "respiration", "oxygen", "also", "night"],
+        concept: "c4",
       },
     ],
   };

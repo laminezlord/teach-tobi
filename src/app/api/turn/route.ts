@@ -120,6 +120,7 @@ function sanitise(body: unknown): TurnRequest {
       claim: cut(m.claim, 300),
       correction: cut(m.correction, 300),
       keywords: Array.isArray(m.keywords) ? m.keywords.slice(0, 6).map((k) => cut(k, 40)) : [],
+      concept: typeof m.concept === "string" && /^c[0-5]$/.test(m.concept) ? m.concept : undefined,
     })),
   };
   const messages: Message[] = (Array.isArray(b.messages) ? b.messages : [])

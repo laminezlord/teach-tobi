@@ -9,7 +9,7 @@ type RawPlan = {
   title?: string;
   opener?: string;
   concepts?: { label?: string; explanation?: string; keywords?: string[] }[];
-  misconceptions?: { label?: string; claim?: string; correction?: string; keywords?: string[] }[];
+  misconceptions?: { label?: string; claim?: string; correction?: string; keywords?: string[]; conceptIndex?: number }[];
 };
 
 const schema = obj(
@@ -84,6 +84,10 @@ If the topic is not something a student would study at school or for an exam, or
       claim: m.claim!.trim(),
       correction: m.correction!.trim(),
       keywords: (m.keywords ?? []).map((k) => k.toLowerCase()).slice(0, 6),
+      concept:
+        Number.isInteger(m.conceptIndex) && m.conceptIndex! >= 0 && m.conceptIndex! < concepts.length
+          ? `c${m.conceptIndex}`
+          : undefined,
     }));
 
   if (concepts.length < 3 || !raw.opener)
