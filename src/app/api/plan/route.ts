@@ -1,6 +1,7 @@
 import { demoPlan } from "@/lib/demo";
 import { askJSON, hasKey, list, obj, str, strList, int } from "@/lib/gemini";
 import { language, languageRule } from "@/lib/languages";
+import { rateLimit } from "@/lib/rateLimit";
 import { LEVELS, TOPIC_MAX, type Plan, type PlanResponse } from "@/lib/types";
 
 // Turns a topic into a lesson plan: the key ideas to teach, and the mistakes Tobi will make on purpose.
@@ -25,6 +26,8 @@ const schema = obj(
 );
 
 export async function POST(request: Request): Promise<Response> {
+  const limited = rateLimit(request, "plan");
+  if (limited) return limited;
   let body: { topic?: unknown; level?: unknown; language?: unknown };
   try {
     body = await request.json();

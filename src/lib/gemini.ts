@@ -58,7 +58,10 @@ export async function askJSON<T>(
         lastError = "Tobi is thinking very slowly right now. Try again in a moment.";
         continue;
       }
-      return { ok: false, busy: false, error: "Couldn't reach Tobi. Check your connection." };
+      // A dropped connection to one model: try the next one before giving up
+      console.error(`Gemini ${model} request failed: ${e instanceof Error ? e.message : e}`);
+      lastError = "Couldn't reach Tobi's brain just now. Try again in a moment.";
+      continue;
     }
 
     if (!res.ok) {

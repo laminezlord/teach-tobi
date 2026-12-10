@@ -5,6 +5,9 @@ import type { Lesson, LessonState, Message, Misconception, Plan } from "@/lib/ty
 // Tobi slips in his first wrong idea after the student's 2nd explanation, the second after the 5th
 const PLANT_AT_TURN = [2, 5];
 
+// A lesson ends after this many student messages, so one lesson can't run up the AI bill forever
+export const MAX_TURNS = 30;
+
 export function studentTurns(messages: Message[]): number {
   return messages.filter((m) => m.role === "student").length;
 }

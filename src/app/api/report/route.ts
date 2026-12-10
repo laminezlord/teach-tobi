@@ -1,12 +1,15 @@
 import { askJSON, hasKey, obj, str, strList } from "@/lib/gemini";
 import { language, languageRule } from "@/lib/languages";
 import { score } from "@/lib/lesson";
+import { rateLimit } from "@/lib/rateLimit";
 import type { Lesson, Report, ReportResponse } from "@/lib/types";
 
 // The understanding report at the end of a lesson.
 // The numbers come from the lesson itself; the AI only writes the short feedback.
 
 export async function POST(request: Request): Promise<Response> {
+  const limited = rateLimit(request, "report");
+  if (limited) return limited;
   let lesson: Lesson;
   try {
     lesson = (await request.json()) as Lesson;
@@ -47,7 +50,7 @@ Tobi's planted mistakes they missed: ${missed.map((m) => m.correction).join(" | 
 What the student wrote:
 ${studentText || "(nothing)"}
 
-Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain words, no emojis. ${languageRule(plan.language)}
+Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain words, no emojis. Call the classmate Tobi, never "the AI". Base feedback on what they explained about the topic, not on how they behaved in the chat. ${languageRule(plan.language)}
 - summary: 2 sentences. What their teaching shows they understand, and the single most useful thing to work on next.
 - strengths: 1 to 3 short sentences, each naming something specific they explained well, quoting their idea in your own words.`,
       obj({ summary: str, strengths: strList }),

@@ -5,6 +5,7 @@ import { LessonScreen } from "@/components/LessonScreen";
 import { ReportScreen } from "@/components/ReportScreen";
 import { StartScreen } from "@/components/StartScreen";
 import { Tobi } from "@/components/Tobi";
+import { postJSON } from "@/lib/api";
 import { newId } from "@/lib/lesson";
 import { addReport, loadCurrent, loadHistory, saveCurrent } from "@/lib/storage";
 import type { Lesson, PlanResponse, Report, ReportResponse } from "@/lib/types";
@@ -33,13 +34,8 @@ function App() {
 
   async function start(topic: string, level: string, language: string) {
     setStage({ name: "preparing", topic });
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, level, language }),
-      });
-      const data = (await res.json()) as PlanResponse;
+    {
+      const data = await postJSON<PlanResponse>("/api/plan", { topic, level, language });
       if (!data.ok) {
         setStage({ name: "start", error: data.error });
         return;
@@ -55,19 +51,12 @@ function App() {
       saveCurrent(lesson);
       setSaved(lesson);
       setStage({ name: "lesson", lesson });
-    } catch {
-      setStage({ name: "start", error: "Couldn't reach Tobi. Check your connection and try again." });
     }
   }
 
   async function finish(lesson: Lesson): Promise<string | null> {
-    try {
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lesson),
-      });
-      const data = (await res.json()) as ReportResponse;
+    {
+      const data = await postJSON<ReportResponse>("/api/report", lesson);
       if (!data.ok) return data.error;
       addReport(data.report);
       saveCurrent(null);
@@ -82,8 +71,6 @@ function App() {
         lesson,
       });
       return null;
-    } catch {
-      return "Couldn't reach Tobi. Check your connection and try again.";
     }
   }
 

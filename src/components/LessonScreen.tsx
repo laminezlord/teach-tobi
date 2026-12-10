@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { BrainMap } from "@/components/BrainMap";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
-import { isComplete, studentTurns } from "@/lib/lesson";
+import { postJSON } from "@/lib/api";
+import { isComplete, MAX_TURNS, studentTurns } from "@/lib/lesson";
 import { language } from "@/lib/languages";
 import { canListen, canSpeak, speak, stopSpeaking, useDictation } from "@/lib/speech";
 import { loadFlag, saveFlag } from "@/lib/storage";
@@ -26,6 +27,8 @@ export function LessonScreen({
   const [waiting, setWaiting] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What to repeat if the student presses "Try again" after a failed request
+  const [retry, setRetry] = useState<{ kind: "send"; text: string } | { kind: "hint" } | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const endRef = useRef<HTMLDivElement>(null);
   const [readAloud, setReadAloud] = useState(() => canSpeak() && loadFlag("readAloud"));
@@ -49,30 +52,27 @@ export function LessonScreen({
   }
   const turns = studentTurns(messages);
   const done = isComplete(lesson);
+  const atLimit = turns >= MAX_TURNS;
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     endRef.current?.scrollIntoView({ block: "end", behavior: reduce ? "auto" : "smooth" });
   }, [messages.length, waiting]);
 
-  async function send() {
-    const said = text.trim().slice(0, MESSAGE_MAX);
-    if (!said || waiting) return;
+  async function send(again?: string) {
+    const said = (again ?? text).trim().slice(0, MESSAGE_MAX);
+    if (!said || waiting || atLimit) return;
     dictation.stop();
     const before = lesson;
     const asked: Lesson = { ...lesson, messages: [...lesson.messages, { role: "student", text: said }] };
     setLesson(asked);
     setText("");
     setError(null);
+    setRetry(null);
     setWaiting(true);
 
     try {
-      const res = await fetch("/api/turn", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: asked.plan, messages: asked.messages, state: asked.state }),
-      });
-      const data = (await res.json()) as TurnResponse;
+      const data = await postJSON<TurnResponse>("/api/turn", { plan: asked.plan, messages: asked.messages, state: asked.state });
       if (!data.ok) throw new Error(data.error);
 
       const notes: Message[] = [];
@@ -103,6 +103,7 @@ export function LessonScreen({
     } catch (e) {
       setLesson(before);
       setText(said);
+      setRetry({ kind: "send", text: said });
       setError(e instanceof Error && e.message ? e.message : "Tobi didn't hear that. Try sending it again.");
     } finally {
       setWaiting(false);
@@ -113,14 +114,10 @@ export function LessonScreen({
   async function askForHint() {
     if (waiting) return;
     setError(null);
+    setRetry(null);
     setWaiting(true);
     try {
-      const res = await fetch("/api/turn", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, messages, state, stuck: true }),
-      });
-      const data = (await res.json()) as TurnResponse;
+      const data = await postJSON<TurnResponse>("/api/turn", { plan, messages, state, stuck: true });
       if (!data.ok) throw new Error(data.error);
       const next: Lesson = {
         ...lesson,
@@ -130,6 +127,7 @@ export function LessonScreen({
       if (readAloud) speak(data.reply, speechLang);
       onChange(next);
     } catch (e) {
+      setRetry({ kind: "hint" });
       setError(e instanceof Error && e.message ? e.message : "Tobi couldn't think of a question. Try again.");
     } finally {
       setWaiting(false);
@@ -139,6 +137,7 @@ export function LessonScreen({
   async function finish() {
     setFinishing(true);
     setError(null);
+    setRetry(null);
     const problem = await onFinish(lesson);
     if (problem) {
       setError(problem);
@@ -264,11 +263,34 @@ export function LessonScreen({
             }}
           >
             {(error || dictation.problem) && (
-              <p role="alert" className="mb-2 text-sm text-flood">
-                {error ?? dictation.problem}
-              </p>
+              <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-flood/10 px-3 py-2 text-sm text-flood">
+                <span>{error ?? dictation.problem}</span>
+                {error && retry && (
+                  <button
+                    type="button"
+                    onClick={() => (retry.kind === "send" ? send(retry.text) : askForHint())}
+                    disabled={waiting}
+                    className="min-h-9 rounded-lg bg-flood px-3 font-semibold text-white disabled:opacity-50"
+                  >
+                    Try again
+                  </button>
+                )}
+              </div>
             )}
-            {!done && state.understood.length < plan.concepts.length && (
+            {atLimit && !done && (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-violet-soft px-4 py-3 text-violet-deep">
+                <p>That&apos;s {MAX_TURNS} explanations, the most for one lesson. Time to see how you did.</p>
+                <button
+                  type="button"
+                  onClick={finish}
+                  disabled={finishing}
+                  className="min-h-10 rounded-xl bg-violet px-4 font-semibold text-white disabled:opacity-50"
+                >
+                  {finishing ? "Writing report…" : "See your report"}
+                </button>
+              </div>
+            )}
+            {!done && !atLimit && state.understood.length < plan.concepts.length && (
               <button
                 type="button"
                 onClick={askForHint}
@@ -297,6 +319,7 @@ export function LessonScreen({
                   }
                 }}
                 rows={2}
+                disabled={atLimit}
                 maxLength={MESSAGE_MAX}
                 placeholder={dictation.listening ? "Listening… say it out loud" : "Explain it to Tobi…"}
                 className="max-h-40 min-h-12 flex-1 resize-none rounded-2xl border-2 border-line bg-white px-4 py-3 leading-snug placeholder:text-dusk focus:border-violet focus:outline-none focus-visible:outline-none"
@@ -318,7 +341,7 @@ export function LessonScreen({
               )}
               <button
                 type="submit"
-                disabled={!text.trim() || waiting}
+                disabled={!text.trim() || waiting || atLimit}
                 className="min-h-12 rounded-2xl bg-violet px-5 font-semibold text-white disabled:opacity-40"
               >
                 Send
