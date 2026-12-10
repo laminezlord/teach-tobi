@@ -32,7 +32,18 @@ const log = (s = "") => {
   if (OUT) writeFileSync(OUT, lines.join("\n")); // keep what we have, even if a later lesson crashes
 };
 
-async function post(path, body) {
+// The free Gemini tier allows only a few requests a minute, so wait and retry when Tobi is busy
+async function post(path, body, tries = 5) {
+  const data = await postOnce(path, body);
+  if (!data.ok && data.status === 429 && tries > 1) {
+    console.log(`  (busy, waiting 30 s)`);
+    await new Promise((r) => setTimeout(r, 30_000));
+    return post(path, body, tries - 1);
+  }
+  return data;
+}
+
+async function postOnce(path, body) {
   const started = Date.now();
   const res = await fetch(BASE + path, {
     method: "POST",
@@ -47,6 +58,7 @@ async function post(path, body) {
     data = { ok: false, error: `HTTP ${res.status}, not JSON: ${raw.slice(0, 120)}` };
   }
   data.ms = Date.now() - started;
+  data.status = res.status;
   return data;
 }
 

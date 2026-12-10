@@ -49,7 +49,7 @@ Language: ${languageRule(lang.code)} This includes the title, labels, explanatio
 
 Return JSON with:
 - title: the topic as a short, clear title (max 6 words).
-- concepts: exactly 5 key ideas a student must explain to show they really understand this topic at this level. Order them from most basic to most advanced. Each has:
+- concepts: exactly 5 key ideas a student must explain to show they really understand this topic at this level. Order them from most basic to most advanced. Each must test a different part of understanding: a definition, a word equation and a symbol equation of the same thing count as ONE idea, not three. Prefer how and why ideas (causes, mechanisms, relationships, consequences) over memorised facts. Each has:
   - label: 2 to 5 words, as it would appear on a mind map. Name the idea, don't state it (e.g. "Role of chlorophyll", not "Chlorophyll absorbs light").
   - explanation: one sentence stating the correct idea, at this level. It must be factually correct and match what this exam expects; prefer the standard textbook statement over a clever one. No idea may simply repeat another.
   - keywords: 3 to 6 lowercase words or short phrases a correct explanation would probably use.

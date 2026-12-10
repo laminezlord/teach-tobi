@@ -14,6 +14,12 @@ export function hasKey(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+// Models that just failed are skipped for a while, so one overloaded model doesn't slow every turn
+const resting = new Map<string, number>();
+function rest(model: string, ms: number) {
+  resting.set(model, Date.now() + ms);
+}
+
 export async function askJSON<T>(
   prompt: string,
   schema: Record<string, unknown>,
@@ -22,13 +28,18 @@ export async function askJSON<T>(
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { ok: false, busy: false, error: "No Gemini API key set." };
 
+  // Try rested models first; if every model is resting, try them all anyway
+  const ready = MODELS.filter((m) => (resting.get(m) ?? 0) < Date.now());
+  const order = ready.length ? ready : MODELS;
+
   let lastError = "Tobi is having trouble thinking. Try again in a minute.";
-  for (const model of MODELS) {
+  let busy = false;
+  for (const model of order) {
     let res: Response;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
-        signal: AbortSignal.timeout(25_000), // a stuck model shouldn't freeze the lesson: move on to the next one
+        signal: AbortSignal.timeout(15_000), // a stuck model shouldn't freeze the lesson: move on to the next one
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -36,34 +47,43 @@ export async function askJSON<T>(
             temperature,
             responseMimeType: "application/json",
             responseSchema: schema,
+            thinkingConfig: { thinkingLevel: "low" }, // Tobi needs quick replies more than deep thought
           },
         }),
       });
     } catch (e) {
       if (e instanceof DOMException && e.name === "TimeoutError") {
         console.error(`Gemini ${model} timed out`);
+        rest(model, 60_000);
         lastError = "Tobi is thinking very slowly right now. Try again in a moment.";
         continue;
       }
       return { ok: false, busy: false, error: "Couldn't reach Tobi. Check your connection." };
     }
 
-    if (res.status === 429)
-      return { ok: false, busy: true, error: "Lots of lessons right now. Try again in a minute." };
     if (!res.ok) {
       console.error(`Gemini ${model} returned ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      continue; // try the next model
+      if (res.status === 429) {
+        busy = true; // quotas are per model, so the next one may still have room
+        rest(model, 60_000);
+      } else if (res.status === 503 || res.status >= 500) rest(model, 60_000);
+      else if (res.status === 404) rest(model, 60 * 60_000);
+      continue;
     }
 
     try {
       const data = await res.json();
-      const parts: { text?: string }[] = data?.candidates?.[0]?.content?.parts ?? [];
-      const text = parts.map((p) => p.text ?? "").join("");
+      const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
+      const text = parts
+        .filter((p) => !p.thought)
+        .map((p) => p.text ?? "")
+        .join("");
       return { ok: true, data: JSON.parse(text) as T };
     } catch {
       lastError = "Tobi got muddled. Try again.";
     }
   }
+  if (busy) return { ok: false, busy: true, error: "Tobi is talking to lots of students right now. Wait a minute, then try again." };
   return { ok: false, busy: false, error: lastError };
 }
 
