@@ -1,5 +1,7 @@
 # Teach Tobi 🟣
 
+**Try it:** https://teach-tobi.vercel.app
+
 **Don't study it. Teach it.** Tobi is an AI classmate who doesn't get it yet. Explain any topic to him, catch the mistakes he makes on purpose, and find out what you really understand before the exam does.
 
 ## The problem
@@ -95,4 +97,4 @@ The free Gemini tier is small: when we tested, the main Flash models allowed 20 
 
 ## Built for Ryze Hacks 2026
 
-All the code in this repo was written during Ryze Hacks, from December 10, 2026. Before the hackathon I made a design prototype of the idea (a landing page with a scripted demo lesson at teach-tobi.vercel.app). This app is the real, working version built during the event.
+All the code in this repo was written during Ryze Hacks, from December 10, 2026. Before the hackathon, on December 6, I put a design prototype of the idea online (a landing page with a scripted demo lesson). It used to be at teach-tobi.vercel.app, where this app now lives. This app is the real, working version built during the event.
