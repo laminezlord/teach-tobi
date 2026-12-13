@@ -24,7 +24,7 @@ Back on the start screen, a small chart shows your recent scores and your streak
 - **Talk to Tobi**: a mic button dictates with the browser's speech recognition, and "Read aloud" makes Tobi speak his replies. Both hide where the browser doesn't support them.
 - **8 languages**: English, French, Spanish, Portuguese, Arabic, Hindi, Swahili and Yoruba. Tobi plans, chats and reports in the chosen language, and Arabic switches to right-to-left layout.
 - **Reading settings**: larger text, a dyslexia-friendly mode (more space between letters, words and lines) and high contrast. Saved on the device and applied before the page paints.
-- **Built to survive a demo**: a per-IP rate limit on every API route, friendly error messages, a Try again button when a turn fails, a cap of 30 student messages per lesson, and automatic fallback between Gemini models when one is busy.
+- **Built to survive a demo**: a per-IP rate limit on every API route, friendly error messages, a Try again button when a turn fails, a cap of 30 student messages per lesson, and a backup Gemini model that starts whenever the first is slow or busy. The demo lesson starts instantly and carries on with a built-in checker even if the AI is down.
 - **Accessible**: visible keyboard focus everywhere, text contrast of at least 4.5:1, and reduced motion respected (no animations, the score appears instantly).
 
 ## Ryze Hacks tracks
@@ -54,9 +54,10 @@ Back on the start screen, a small chart shows your recent scores and your streak
 | `src/app/api/plan/route.ts` | Turns a topic into a secret lesson plan |
 | `src/app/api/turn/route.ts` | Judges the student's explanation and writes Tobi's reply |
 | `src/app/api/report/route.ts` | Builds the understanding report |
+| `src/lib/demo.ts` | The checked demo lesson and its built-in checker |
 | `src/lib/lesson.ts` | Shared rules: when to plant mistakes, scoring |
 | `src/components/BrainMap.tsx` | Tobi's brain map (animated SVG) |
-| `src/lib/gemini.ts` | Calls Gemini, with timeouts and fallback between models |
+| `src/lib/gemini.ts` | Calls Gemini, and starts a backup model when one is slow or busy |
 | `src/lib/rateLimit.ts` | Per-IP rate limit for the API routes |
 | `src/lib/languages.ts` | The 8 languages and the rule given to every prompt |
 | `src/lib/speech.ts` | Voice input and read-aloud (Web Speech API) |
@@ -85,12 +86,12 @@ It teaches Tobi five topics (biology, maths, history, economics, physics) with t
 
 Import the repo into Vercel and add `GEMINI_API_KEY` (free at aistudio.google.com/apikey). That's it.
 
-The free Gemini tier allows only a few requests a minute. For judging day, turn on billing for the key (or use a second key) so several people can try it at once. If Gemini is out of quota, the app still works: the report falls back to a built-in summary, and the start screen shows a friendly message.
+The free Gemini tier is small: when we tested, the main Flash models allowed 20 requests a day each, and a full lesson uses about 8 to 12. The app spreads requests over several models, but turn on billing for the key if you expect real traffic. When every model is out of quota, the 2-minute demo still works with its built-in checker, reports fall back to a built-in summary, and other topics show a friendly message.
 
 ## How AI was used
 
 - **In the app:** Gemini plans each lesson, judges what the student explained, plays Tobi, and writes the report feedback.
-- **While building:** AI coding assistants helped write and review the code.
+- **While building:** Claude Code (Anthropic) wrote much of the code and this README, and ran the tests, working from my idea, design and decisions.
 
 ## Built for Ryze Hacks 2026
 

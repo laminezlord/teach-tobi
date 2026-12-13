@@ -34,7 +34,12 @@ function App() {
 
   // Each new screen opens at the top, so the report starts with the score. The lesson scrolls itself to the latest message.
   useEffect(() => {
-    if (stage.name !== "lesson") window.scrollTo({ top: 0, behavior: "instant" });
+    if (stage.name === "lesson") return;
+    const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+    toTop();
+    // The chat's smooth scroll may still be running, so do it once more after it has been cancelled
+    const again = setTimeout(toTop, 60);
+    return () => clearTimeout(again);
   }, [stage.name]);
 
   async function start(topic: string, level: string, language: string) {
