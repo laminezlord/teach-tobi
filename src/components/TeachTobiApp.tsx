@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { LessonScreen } from "@/components/LessonScreen";
 import { ReportScreen } from "@/components/ReportScreen";
 import { StartScreen } from "@/components/StartScreen";
@@ -31,6 +31,11 @@ function App() {
   const [stage, setStage] = useState<Stage>({ name: "start" });
   const [saved, setSaved] = useState<Lesson | null>(() => loadCurrent());
   const [history, setHistory] = useState<Report[]>(() => loadHistory());
+
+  // Each new screen opens at the top, so the report starts with the score. The lesson scrolls itself to the latest message.
+  useEffect(() => {
+    if (stage.name !== "lesson") window.scrollTo({ top: 0, behavior: "instant" });
+  }, [stage.name]);
 
   async function start(topic: string, level: string, language: string) {
     setStage({ name: "preparing", topic });

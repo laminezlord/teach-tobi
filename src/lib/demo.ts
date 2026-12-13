@@ -1,7 +1,7 @@
 import type { Concept, Misconception, Plan, TurnRequest } from "@/lib/types";
 import { activeMisconceptions } from "@/lib/lesson";
 
-// Demo mode: used when no Gemini API key is set.
+// Demo mode: used when no Gemini API key is set, or when the AI drops out during the demo lesson.
 // One built-in topic, and a simple keyword checker instead of the AI judge.
 
 export function demoPlan(level: string): Plan {
@@ -62,6 +62,10 @@ export function demoPlan(level: string): Plan {
       },
     ],
   };
+}
+
+export function isDemoPlan(plan: Plan): boolean {
+  return plan.opener === demoPlan(plan.level).opener;
 }
 
 const NEGATIONS = ["no", "not", "wrong", "actually", "isn't", "doesn't", "don't", "nope", "incorrect"];

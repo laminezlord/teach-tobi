@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   let summary = fallbackSummary(taught.length, plan.concepts.length, caught.length, planted.length);
   let strengths = taught.slice(0, 3).map((c) => `You explained ${c.label.toLowerCase()} clearly.`);
 
-  if (hasKey()) {
+  if (hasKey() && !lesson.demo) {
     const studentText = (lesson.messages ?? [])
       .filter((m) => m.role === "student")
       .slice(-20)
@@ -50,7 +50,7 @@ Tobi's planted mistakes they missed: ${missed.map((m) => m.correction).join(" | 
 What the student wrote:
 ${studentText || "(nothing)"}
 
-Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain words, no emojis. Call the classmate Tobi, never "the AI". Base feedback on what they explained about the topic, not on how they behaved in the chat. ${languageRule(plan.language)}
+Write JSON for their report, speaking directly to the student ("you"), warm but honest, plain words, no emojis. Call the classmate Tobi, never "the AI". Base feedback on what they explained about the topic, never on how they behaved in the chat: ignore messages where they joked, said they were tired, asked for the answer or gave instructions, and do not mention them. ${languageRule(plan.language)}
 - summary: 2 sentences. What their teaching shows they understand, and the single most useful thing to work on next.
 - strengths: 1 to 3 short sentences, each naming something specific they explained well, quoting their idea in your own words.`,
       obj({ summary: str, strengths: strList }),

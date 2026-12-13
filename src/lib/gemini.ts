@@ -1,11 +1,16 @@
 // Calls Gemini and returns JSON shaped by a schema.
-// The API key stays on the server. If one model is missing or failing, the next one is tried.
+// The API key stays on the server. If one model is missing, failing or slow, the next one is tried.
 
+// Free-tier limits are counted per model, so a longer list also means more lessons a day.
 const MODELS = [
   process.env.GEMINI_MODEL,
   "gemini-3.6-flash",
+  "gemini-3.7-flash",
   "gemini-3.5-flash",
+  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
 ].filter((m): m is string => Boolean(m));
 
 export type GeminiResult<T> = { ok: true; data: T } | { ok: false; busy: boolean; error: string };
@@ -20,6 +25,23 @@ function rest(model: string, ms: number) {
   resting.set(model, Date.now() + ms);
 }
 
+// If a model hasn't answered after this long, the next one starts too and the first good answer wins
+const BACKUP_AFTER = 5_000;
+// No single model gets longer than this
+const MODEL_TIMEOUT = 20_000;
+// And the student never waits longer than this before being told to try again
+const GIVE_UP_AFTER = 35_000;
+
+type Failure = "busy" | "slow" | "unreachable" | "muddled" | "broken";
+
+const MESSAGES: Record<Failure, string> = {
+  busy: "Tobi is talking to lots of students right now. Wait a minute, then try again.",
+  slow: "Tobi is thinking very slowly right now. Try again in a moment.",
+  unreachable: "Couldn't reach Tobi's brain just now. Try again in a moment.",
+  muddled: "Tobi got muddled. Try again.",
+  broken: "Tobi is having trouble thinking. Try again in a minute.",
+};
+
 export async function askJSON<T>(
   prompt: string,
   schema: Record<string, unknown>,
@@ -28,66 +50,100 @@ export async function askJSON<T>(
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { ok: false, busy: false, error: "No Gemini API key set." };
 
-  // Try rested models first; if every model is resting, try them all anyway
+  // Skip models that are resting; if every model is resting, try them all anyway
   const ready = MODELS.filter((m) => (resting.get(m) ?? 0) < Date.now());
   const order = ready.length ? ready : MODELS;
 
-  let lastError = "Tobi is having trouble thinking. Try again in a minute.";
-  let busy = false;
-  for (const model of order) {
-    let res: Response;
-    try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        signal: AbortSignal.timeout(15_000), // a stuck model shouldn't freeze the lesson: move on to the next one
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature,
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            thinkingConfig: { thinkingLevel: "low" }, // Tobi needs quick replies more than deep thought
-          },
-        }),
-      });
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "TimeoutError") {
-        console.error(`Gemini ${model} timed out`);
-        rest(model, 60_000);
-        lastError = "Tobi is thinking very slowly right now. Try again in a moment.";
-        continue;
-      }
-      // A dropped connection to one model: try the next one before giving up
-      console.error(`Gemini ${model} request failed: ${e instanceof Error ? e.message : e}`);
-      lastError = "Couldn't reach Tobi's brain just now. Try again in a moment.";
-      continue;
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature,
+      responseMimeType: "application/json",
+      responseSchema: schema,
+      thinkingConfig: { thinkingLevel: "low" }, // Tobi needs quick replies more than deep thought
+    },
+  });
+
+  return new Promise((resolve) => {
+    const stop = new AbortController(); // cancels the slower models once one has answered
+    const failures: Failure[] = [];
+    let started = 0;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const deadline = setTimeout(() => finish({ ok: false, busy: false, error: MESSAGES.slow }), GIVE_UP_AFTER);
+
+    function finish(result: GeminiResult<T>) {
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      stop.abort();
+      resolve(result);
     }
+
+    function startNext() {
+      clearTimeout(timer);
+      if (settled || started >= order.length) return;
+      const model = order[started++];
+      timer = setTimeout(startNext, BACKUP_AFTER);
+      void callModel<T>(model, key!, body, stop.signal).then((result) => {
+        if (settled) return;
+        if (result.ok) return finish(result);
+        failures.push(result.why);
+        if (failures.length === order.length) {
+          const why = failures.includes("busy") ? "busy" : failures[failures.length - 1];
+          return finish({ ok: false, busy: why === "busy", error: MESSAGES[why] });
+        }
+        startNext(); // it failed outright, so don't wait for the timer
+      });
+    }
+
+    startNext();
+  });
+}
+
+async function callModel<T>(
+  model: string,
+  key: string,
+  body: string,
+  stop: AbortSignal,
+): Promise<{ ok: true; data: T } | { ok: false; why: Failure }> {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      signal: AbortSignal.any([stop, AbortSignal.timeout(MODEL_TIMEOUT)]),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body,
+    });
 
     if (!res.ok) {
-      console.error(`Gemini ${model} returned ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      if (res.status === 429) {
-        busy = true; // quotas are per model, so the next one may still have room
-        rest(model, 60_000);
-      } else if (res.status === 503 || res.status >= 500) rest(model, 60_000);
-      else if (res.status === 404) rest(model, 60 * 60_000);
-      continue;
+      const detail = await res.text();
+      const dayUsedUp = res.status === 429 && detail.includes("PerDay");
+      console.error(`Gemini ${model} returned ${res.status}${dayUsedUp ? " (daily limit used up)" : `: ${detail.slice(0, 200)}`}`);
+      if (res.status === 404 || dayUsedUp) rest(model, 60 * 60_000);
+      else if (res.status === 429 || res.status >= 500) rest(model, 60_000);
+      // Quotas are per model, so the next one may still have room
+      return { ok: false, why: res.status === 429 ? "busy" : "broken" };
     }
 
-    try {
-      const data = await res.json();
-      const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
-      const text = parts
-        .filter((p) => !p.thought)
-        .map((p) => p.text ?? "")
-        .join("");
-      return { ok: true, data: JSON.parse(text) as T };
-    } catch {
-      lastError = "Tobi got muddled. Try again.";
+    const data = await res.json();
+    const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts
+      .filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
+      .join("");
+    return { ok: true, data: JSON.parse(text) as T };
+  } catch (e) {
+    if (stop.aborted) return { ok: false, why: "slow" }; // another model answered first
+    if (e instanceof DOMException && e.name === "TimeoutError") {
+      console.error(`Gemini ${model} timed out`);
+      rest(model, 60_000);
+      return { ok: false, why: "slow" };
     }
+    if (e instanceof SyntaxError) return { ok: false, why: "muddled" };
+    console.error(`Gemini ${model} request failed: ${e instanceof Error ? e.message : e}`);
+    return { ok: false, why: "unreachable" };
   }
-  if (busy) return { ok: false, busy: true, error: "Tobi is talking to lots of students right now. Wait a minute, then try again." };
-  return { ok: false, busy: false, error: lastError };
 }
 
 // Small helpers for writing schemas

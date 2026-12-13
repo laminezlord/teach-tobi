@@ -1,6 +1,6 @@
 // Runs scripted lessons against a running Teach Tobi server and checks the AI behaves.
 // Usage: npm run dev   (with GEMINI_API_KEY in .env.local), then in another terminal:
-//        node scripts/try-lessons.mjs [baseUrl] [outFile]
+//        node scripts/try-lessons.mjs [baseUrl] [outFile] [topic]   (topic: run only lessons whose name contains it)
 //
 // Each lesson sends the same kinds of messages a real student might, and checks the judge:
 //   1. a name-drop with no explanation          -> should NOT count
@@ -16,6 +16,7 @@ import { writeFileSync } from "node:fs";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
 const OUT = process.argv[3];
+const ONLY = (process.argv[4] ?? "").toLowerCase();
 
 const LESSONS = [
   { topic: "Photosynthesis", level: "GCSE" },
@@ -171,7 +172,7 @@ async function runLesson({ topic, level }) {
 }
 
 const results = [];
-for (const l of LESSONS) {
+for (const l of LESSONS.filter((x) => x.topic.toLowerCase().includes(ONLY))) {
   try {
     results.push(await runLesson(l));
   } catch (e) {

@@ -74,6 +74,7 @@ export type TurnRequest = {
   plan: Plan;
   messages: Message[];
   state: LessonState;
+  demo?: boolean; // a built-in lesson, which never needs the AI
 };
 
 export type TurnResponse =

@@ -41,6 +41,10 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!hasKey()) return reply({ ok: true, plan: demoPlan(level), demo: true });
 
+  // The "2-minute demo" lesson has a hand-checked plan, so it starts at once. The AI still chats and judges.
+  if (lang.code === "en" && level === "GCSE" && /^photosynthesis$/i.test(topic))
+    return reply({ ok: true, plan: demoPlan(level), demo: false });
+
   const levelText =
     level === "Other" ? "secondary school (ages 14 to 18)" : `${level} level (${levelHint(level)})`;
 
@@ -57,7 +61,7 @@ Return JSON with:
   - explanation: one sentence stating the correct idea, at this level. It must be factually correct and match what this exam expects; prefer the standard textbook statement over a clever one. No idea may simply repeat another.
   - keywords: 3 to 6 lowercase words or short phrases a correct explanation would probably use.
 - misconceptions: exactly 2 mistakes that real students at this level genuinely and commonly make about this topic, the kind a teacher or examiner would recognise. Each must be clearly wrong, but sound reasonable to someone half-understanding the topic. No trick questions, no absurd claims, no mistakes about obscure details, and each about a different key idea. Each has:
-  - label: the wrong idea as a short statement, 2 to 6 words, for a mind map. It must state the same wrong belief as the claim, not describe the error. Good: "Food comes from soil". Bad: "Misunderstanding plant nutrition".
+  - label: the wrong idea as a short statement, 2 to 6 words, for a mind map. It must state the same wrong belief as the claim, not describe the error. Good: "Food comes from soil". Bad: "Misunderstanding plant nutrition". Read on its own, with no context, the label must be a false statement: "Photosynthesis only happens in daylight" is true, so it is a bad label; "Plants only respire at night" is false, so it is a good one.
   - claim: Tobi saying the mistake as his own idea, in casual first person, as a question checking he's right. One or two sentences. It must state the wrong idea plainly, without hedging words that make it accidentally true. Example: "Wait, so plants get their food from the soil, right?"
   - correction: one sentence saying what is actually true.
   - keywords: 3 to 6 lowercase words a student correcting it would probably use.

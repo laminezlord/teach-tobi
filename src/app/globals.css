@@ -47,6 +47,17 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+  Right-to-left lessons: the buttons and labels stay in English, so let each piece of text pick its own
+  direction. Otherwise "2 of 5 understood" comes out as "of 5 understood 2". Chat messages follow the lesson.
+*/
+[dir="rtl"] :is(h1, h2, p, span, li, dd, button):not(.whitespace-pre-wrap) {
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] textarea::placeholder {
+  unicode-bidi: plaintext;
+}
+
 /* Reading settings (see src/lib/settings.ts) */
 html[data-large-text] {
   font-size: 118.75%;

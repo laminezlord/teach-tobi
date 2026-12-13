@@ -1,4 +1,4 @@
-import { demoStuck, demoTurn } from "@/lib/demo";
+import { demoStuck, demoTurn, isDemoPlan } from "@/lib/demo";
 import { askJSON, hasKey, obj, str, strList } from "@/lib/gemini";
 import { language, languageRule } from "@/lib/languages";
 import { activeMisconceptions, MAX_TURNS, misconceptionToPlant, studentTurns } from "@/lib/lesson";
@@ -36,10 +36,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const plant = misconceptionToPlant(plan, state, turn);
 
-  if (!hasKey()) {
-    const out = demoTurn(req, plant);
-    return reply({ ok: true, ...out, planted: plant?.id ?? null, demo: true });
-  }
+  const builtIn = () => reply({ ok: true, ...demoTurn(req, plant), planted: plant?.id ?? null, demo: true });
+  if (req.demo || !hasKey()) return builtIn();
 
   const active = activeMisconceptions(plan, state);
   const understood = new Set(state.understood);
@@ -95,6 +93,7 @@ Do two things.
 - Language: ${languageRule(plan.language)} Judge explanations written in any language the same way.`;
 
   const result = await askJSON<{ reply?: string; newlyUnderstood?: string[]; caught?: string[] }>(prompt, schema, 0.5);
+  if (!result.ok && isDemoPlan(plan)) return builtIn(); // the demo lesson carries on even if the AI drops out
   if (!result.ok) return reply({ ok: false, error: result.error }, result.busy ? 429 : 502);
 
   const validConcepts = new Set(remaining.map((c) => c.id));
@@ -122,7 +121,8 @@ async function hint(req: TurnRequest): Promise<Response> {
   const target = plan.concepts.find((c) => !state.understood.includes(c.id));
   if (!target) return reply({ ok: false, error: "You've already taught Tobi every idea. Just correct any mistakes he's made." }, 400);
 
-  if (!hasKey()) return reply({ ok: true, reply: demoStuck(target), newlyUnderstood: [], caught: [], planted: null, demo: true });
+  const builtIn = () => reply({ ok: true, reply: demoStuck(target), newlyUnderstood: [], caught: [], planted: null, demo: true });
+  if (req.demo || !hasKey()) return builtIn();
 
   const transcript = messages
     .filter((m) => m.role !== "note")
@@ -146,6 +146,7 @@ Write Tobi's reply, max 2 short sentences, casual and kind, no emojis:
 Return JSON {"reply": "..."}.`;
 
   const result = await askJSON<{ reply?: string }>(prompt, obj({ reply: str }), 0.6);
+  if (!result.ok && isDemoPlan(plan)) return builtIn();
   if (!result.ok) return reply({ ok: false, error: result.error }, result.busy ? 429 : 502);
   const text = (result.data.reply ?? "").trim();
   if (!text) return reply({ ok: false, error: "Tobi lost his train of thought. Try again." }, 502);
@@ -201,6 +202,7 @@ function sanitise(body: unknown): TurnRequest {
   return {
     plan,
     messages,
+    demo: b.demo === true,
     state: {
       understood: ids(s.understood),
       caught: ids(s.caught),

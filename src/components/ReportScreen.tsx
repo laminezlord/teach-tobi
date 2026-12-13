@@ -96,7 +96,7 @@ export function ReportScreen({
           </section>
 
           <section className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-8">
-            <p className="flex items-baseline gap-1 text-violet">
+            <p dir="ltr" className="flex items-baseline gap-1 text-violet">
               <span className="sr-only">Score: {report.score} out of 100</span>
               {/* Fixed width, so the count-up doesn't push anything around */}
               <span aria-hidden="true" className="inline-block min-w-[3ch] text-end text-[6.5rem] font-bold leading-none tracking-[-0.05em] tabular-nums">

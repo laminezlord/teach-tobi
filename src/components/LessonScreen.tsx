@@ -72,7 +72,7 @@ export function LessonScreen({
     setWaiting(true);
 
     try {
-      const data = await postJSON<TurnResponse>("/api/turn", { plan: asked.plan, messages: asked.messages, state: asked.state });
+      const data = await postJSON<TurnResponse>("/api/turn", { plan: asked.plan, messages: asked.messages, state: asked.state, demo: asked.demo });
       if (!data.ok) throw new Error(data.error);
 
       const notes: Message[] = [];
@@ -88,6 +88,7 @@ export function LessonScreen({
       const next: Lesson = {
         ...asked,
         messages: [...asked.messages, ...notes, { role: "tobi", text: data.reply }],
+        demo: asked.demo || data.demo, // once the AI drops out, finish the lesson with the built-in checker
         state: {
           understood: [...new Set([...asked.state.understood, ...data.newlyUnderstood])],
           caught: [...new Set([...asked.state.caught, ...data.caught])],
@@ -117,11 +118,12 @@ export function LessonScreen({
     setRetry(null);
     setWaiting(true);
     try {
-      const data = await postJSON<TurnResponse>("/api/turn", { plan, messages, state, stuck: true });
+      const data = await postJSON<TurnResponse>("/api/turn", { plan, messages, state, demo: lesson.demo, stuck: true });
       if (!data.ok) throw new Error(data.error);
       const next: Lesson = {
         ...lesson,
         messages: [...messages, { role: "note", text: "You asked Tobi for an easier question" }, { role: "tobi", text: data.reply }],
+        demo: lesson.demo || data.demo,
       };
       setLesson(next);
       if (readAloud) speak(data.reply, speechLang);
@@ -187,7 +189,13 @@ export function LessonScreen({
             disabled={turns === 0 || waiting || finishing}
             className="min-h-10 rounded-xl border-2 border-violet px-4 text-sm font-semibold text-violet disabled:opacity-40"
           >
-            {finishing ? "Writing report…" : "End lesson"}
+            {finishing ? (
+              "Writing report…"
+            ) : (
+              <>
+                End<span className="max-sm:sr-only"> lesson</span>
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -196,7 +204,9 @@ export function LessonScreen({
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl bg-night px-4 py-3 text-sm text-white">
           <span className="font-semibold">Tobi&apos;s brain map</span>
           <span className="flex items-center gap-2 text-mist tabular-nums">
-            {state.understood.length} of {plan.concepts.length} understood
+            <span>
+              {state.understood.length} of {plan.concepts.length} understood
+            </span>
             <svg viewBox="0 0 24 24" className="size-4 transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
               <path d="M6 9l6 6 6-6" />
             </svg>
@@ -210,7 +220,7 @@ export function LessonScreen({
 
       {lesson.demo && (
         <p className="mt-3 rounded-xl bg-violet-soft px-4 py-2.5 text-sm text-violet-deep">
-          Demo mode: Tobi is using a built-in photosynthesis lesson and a simple checker. Add a Gemini API key to teach any topic.
+          Demo mode: Tobi&apos;s AI isn&apos;t available right now, so this is a built-in photosynthesis lesson with a simple checker.
         </p>
       )}
 
