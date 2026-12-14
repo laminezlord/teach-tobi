@@ -5,27 +5,29 @@ import { Progress } from "@/components/Progress";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { Tobi } from "@/components/Tobi";
 import { LANGUAGES } from "@/lib/languages";
-import { loadLanguage, saveLanguage } from "@/lib/storage";
+import { saveLanguage } from "@/lib/storage";
 import { LEVELS, TOPIC_MAX, type Lesson, type Report } from "@/lib/types";
 
 const EXAMPLES = ["Photosynthesis", "Supply and demand", "Newton's laws of motion", "The causes of World War I", "Pythagoras' theorem"];
 
 export function StartScreen({
+  initial,
   error,
   inProgress,
   history,
   onStart,
   onResume,
 }: {
+  initial: { topic: string; level: string; lang: string };
   error?: string;
   inProgress: Lesson | null;
   history: Report[];
   onStart: (topic: string, level: string, language: string) => void;
   onResume: () => void;
 }) {
-  const [topic, setTopic] = useState("");
-  const [level, setLevel] = useState<string>("Other");
-  const [lang, setLang] = useState<string>(loadLanguage);
+  const [topic, setTopic] = useState(initial.topic);
+  const [level, setLevel] = useState<string>(initial.level);
+  const [lang, setLang] = useState<string>(initial.lang);
   const ready = topic.trim().length >= 2;
 
   return (
@@ -52,6 +54,7 @@ export function StartScreen({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
+              data-demo
               onClick={() => onStart("Photosynthesis", "GCSE", lang)}
               className="inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink px-6 text-lg font-semibold text-white shadow-[0_4px_0_#000] transition active:translate-y-1 active:shadow-none motion-reduce:transition-none"
             >
@@ -123,6 +126,7 @@ export function StartScreen({
             <label className="flex flex-col gap-2">
               <span className="text-lg font-semibold">What are you revising?</span>
               <input
+                name="topic"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 maxLength={TOPIC_MAX}
@@ -170,6 +174,7 @@ export function StartScreen({
               <span className="font-semibold">Tobi learns in</span>
               <span className="relative">
                 <select
+                  name="lang"
                   value={lang}
                   onChange={(e) => {
                     setLang(e.target.value);

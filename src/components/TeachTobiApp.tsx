@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { LessonScreen } from "@/components/LessonScreen";
 import { ReportScreen } from "@/components/ReportScreen";
 import { StartScreen } from "@/components/StartScreen";
 import { Tobi } from "@/components/Tobi";
 import { postJSON } from "@/lib/api";
+import { endEarly, readEarly } from "@/lib/early";
 import { newId } from "@/lib/lesson";
-import { addReport, loadCurrent, loadHistory, saveCurrent } from "@/lib/storage";
+import { addReport, loadCurrent, loadHistory, loadLanguage, saveCurrent, saveLanguage } from "@/lib/storage";
 import type { Lesson, PlanResponse, Report, ReportResponse } from "@/lib/types";
 
 type Stage =
@@ -16,14 +17,18 @@ type Stage =
   | { name: "lesson"; lesson: Lesson }
   | { name: "report"; report: Report; topic: string; level: string; language: string; lesson?: Lesson };
 
-// Lessons are saved in the browser, so wait until we're in the browser before showing anything
+const BLANK = { topic: "", level: "Other", lang: "en" };
+const nothing = () => {};
+
+// Lessons are saved in the browser, so the server can only send the plain start screen.
+// The real app takes over as soon as it loads, and keeps anything typed or clicked before then.
 export function TeachTobiApp() {
   const inBrowser = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false,
   );
-  if (!inBrowser) return <div className="min-h-dvh" />;
+  if (!inBrowser) return <StartScreen initial={BLANK} inProgress={null} history={[]} onStart={nothing} onResume={nothing} />;
   return <App />;
 }
 
@@ -31,6 +36,25 @@ function App() {
   const [stage, setStage] = useState<Stage>({ name: "start" });
   const [saved, setSaved] = useState<Lesson | null>(() => loadCurrent());
   const [history, setHistory] = useState<Report[]>(() => loadHistory());
+
+  const [early, setEarly] = useState(readEarly);
+
+  const pickUp = useEffectEvent(() => {
+    endEarly();
+    if (early.lang) saveLanguage(early.lang);
+    if (early.demo) {
+      start("Photosynthesis", "GCSE", early.lang ?? loadLanguage());
+      return;
+    }
+    if (!early.focus) return;
+    const field = document.querySelector<HTMLElement>(`[name="${CSS.escape(early.focus)}"]`);
+    field?.focus({ preventScroll: true });
+    if (field instanceof HTMLInputElement && field.type === "text") field.setSelectionRange(field.value.length, field.value.length);
+  });
+  useEffect(() => {
+    // React runs effects twice in development, and the demo must only start once
+    if (window.tobiEarly) pickUp();
+  }, []);
 
   // Each new screen opens at the top, so the report starts with the score. The lesson scrolls itself to the latest message.
   useEffect(() => {
@@ -44,6 +68,7 @@ function App() {
 
   async function start(topic: string, level: string, language: string) {
     setStage({ name: "preparing", topic });
+    setEarly({});
     {
       const data = await postJSON<PlanResponse>("/api/plan", { topic, level, language });
       if (!data.ok) {
@@ -93,6 +118,7 @@ function App() {
     case "start":
       return (
         <StartScreen
+          initial={{ topic: early.topic ?? "", level: early.level ?? "Other", lang: early.lang ?? loadLanguage() }}
           error={stage.error}
           inProgress={saved}
           history={history}

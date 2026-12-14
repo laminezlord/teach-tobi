@@ -177,3 +177,9 @@ html[data-contrast] {
     display: none;
   }
 }
+
+/* The demo button was pressed before the app finished loading: show that the click counted */
+[data-starting] [data-demo] {
+  opacity: 0.6;
+  cursor: progress;
+}
