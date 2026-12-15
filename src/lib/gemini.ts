@@ -1,17 +1,17 @@
 // Calls Gemini and returns JSON shaped by a schema.
 // The API key stays on the server. If one model is missing, failing or slow, the next one is tried.
 
+// Models a free-tier key (no billing) could use when tested on 15 December 2026, best first.
 // Free-tier limits are counted per model, so a longer list also means more lessons a day.
-const MODELS = [
-  process.env.GEMINI_MODEL,
+const FREE_MODELS = [
   "gemini-3.6-flash",
-  "gemini-3.7-flash",
   "gemini-3.5-flash",
-  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-3-flash-preview",
   "gemini-3.1-flash-lite",
-].filter((m): m is string => Boolean(m));
+  "gemini-3.1-flash-lite-preview",
+];
+const MODELS = [...new Set([process.env.GEMINI_MODEL?.trim(), ...FREE_MODELS].filter((m): m is string => Boolean(m)))];
 
 export type GeminiResult<T> = { ok: true; data: T } | { ok: false; busy: boolean; error: string };
 
@@ -90,6 +90,7 @@ export async function askJSON<T>(
         if (settled) return;
         if (result.ok) return finish(result);
         failures.push(result.why);
+        // Only give up when every model has failed
         if (failures.length === order.length) {
           const why = failures.includes("busy") ? "busy" : failures[failures.length - 1];
           return finish({ ok: false, busy: why === "busy", error: MESSAGES[why] });
@@ -118,12 +119,19 @@ async function callModel<T>(
 
     if (!res.ok) {
       const detail = await res.text();
+      let message = detail;
+      try {
+        message = JSON.parse(detail)?.error?.message ?? detail;
+      } catch {
+        // Not JSON: log the text as it is
+      }
       const dayUsedUp = res.status === 429 && detail.includes("PerDay");
-      console.error(`Gemini ${model} returned ${res.status}${dayUsedUp ? " (daily limit used up)" : `: ${detail.slice(0, 200)}`}`);
-      if (res.status === 404 || dayUsedUp) rest(model, 60 * 60_000);
+      console.error(`Gemini ${model} returned ${res.status}${dayUsedUp ? " (daily limit used up)" : ""}: ${message.replace(/\s+/g, " ").slice(0, 300)}`);
+      // A missing model, no free access or a used-up day won't fix itself soon; being busy usually does
+      if (res.status === 403 || res.status === 404 || dayUsedUp) rest(model, 60 * 60_000);
       else if (res.status === 429 || res.status >= 500) rest(model, 60_000);
-      // Quotas are per model, so the next one may still have room
-      return { ok: false, why: res.status === 429 ? "busy" : "broken" };
+      // Every failure moves on to the next model, because quotas and access are per model
+      return { ok: false, why: res.status === 429 || res.status === 503 ? "busy" : "broken" };
     }
 
     const data = await res.json();
@@ -140,7 +148,10 @@ async function callModel<T>(
       rest(model, 60_000);
       return { ok: false, why: "slow" };
     }
-    if (e instanceof SyntaxError) return { ok: false, why: "muddled" };
+    if (e instanceof SyntaxError) {
+      console.error(`Gemini ${model} sent an answer that wasn't valid JSON`);
+      return { ok: false, why: "muddled" };
+    }
     console.error(`Gemini ${model} request failed: ${e instanceof Error ? e.message : e}`);
     return { ok: false, why: "unreachable" };
   }
