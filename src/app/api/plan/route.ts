@@ -11,7 +11,7 @@ type RawPlan = {
   title?: string;
   opener?: string;
   concepts?: { label?: string; explanation?: string; keywords?: string[] }[];
-  misconceptions?: { label?: string; claim?: string; correction?: string; keywords?: string[]; conceptIndex?: number }[];
+  misconceptions?: { whyWrong?: string; verdict?: string; label?: string; claim?: string; correction?: string; keywords?: string[]; conceptIndex?: number }[];
 };
 
 const schema = obj(
@@ -20,7 +20,20 @@ const schema = obj(
     title: str,
     opener: str,
     concepts: list(obj({ label: str, explanation: str, keywords: strList })),
-    misconceptions: list(obj({ label: str, claim: str, correction: str, keywords: strList, conceptIndex: int })),
+    // The model explains why each mistake is wrong and gives an examiner's verdict before writing it,
+    // so it can't slip in a statement that is actually true
+    misconceptions: list({
+      ...obj({
+        whyWrong: str,
+        verdict: { type: "STRING", enum: ["wrong", "partly right", "right"] },
+        label: str,
+        claim: str,
+        correction: str,
+        keywords: strList,
+        conceptIndex: int,
+      }),
+      propertyOrdering: ["whyWrong", "verdict", "label", "claim", "correction", "keywords", "conceptIndex"],
+    }),
   },
   ["title", "opener", "concepts", "misconceptions"],
 );
@@ -60,7 +73,9 @@ Check the spelling of every label, because students see them on screen. Return J
   - label: 2 to 5 words, as it would appear on a mind map. Name the idea, don't state it (e.g. "Role of chlorophyll", not "Chlorophyll absorbs light").
   - explanation: one sentence stating the correct idea, at this level. It must be factually correct and match what this exam expects; prefer the standard textbook statement over a clever one. No idea may simply repeat another.
   - keywords: 3 to 6 lowercase words or short phrases a correct explanation would probably use.
-- misconceptions: exactly 2 mistakes that real students at this level genuinely and commonly make about this topic, the kind a teacher or examiner would recognise. Each must be clearly wrong, but sound reasonable to someone half-understanding the topic. No trick questions, no absurd claims, no mistakes about obscure details, and each about a different key idea. Each has:
+- misconceptions: exactly 3 candidate mistakes (the app keeps the best 2) that real students at this level genuinely and commonly make about this topic, the kind a teacher or examiner would recognise. Each must directly contradict one of the key ideas, so that an examiner would mark it wrong if a student wrote it in the exam. It must not be a true fact stretched with "only", "always", "never" or "just", and not a simplification that is roughly right at this level (for example, "Rain falls when cloud droplets get too heavy" is basically correct, so it is NOT a misconception). Each must sound reasonable to someone half-understanding the topic. No trick questions, no absurd claims, no mistakes about obscure details, and each about a different key idea. Each has, in this order:
+  - whyWrong: one sentence explaining exactly which key idea it contradicts and why it is false at this level. Write this first and use it to check the mistake.
+  - verdict: how an examiner would mark the label if a student wrote it as an answer: "wrong", "partly right" or "right". Be strict and honest; only "wrong" mistakes are used.
   - label: the wrong idea as a short statement, 2 to 6 words, for a mind map. It must state the same wrong belief as the claim, not describe the error. Good: "Food comes from soil". Bad: "Misunderstanding plant nutrition". Read on its own, with no context, the label must be a false statement: "Photosynthesis only happens in daylight" is true, so it is a bad label; "Plants only respire at night" is false, so it is a good one.
   - claim: Tobi saying the mistake as his own idea, in casual first person, as a question checking he's right. One or two sentences. It must state the wrong idea plainly, without hedging words that make it accidentally true. Example: "Wait, so plants get their food from the soil, right?"
   - correction: one sentence saying what is actually true.
@@ -86,7 +101,7 @@ If the topic is not something a student would study at school or for an exam, or
       keywords: (c.keywords ?? []).map((k) => k.toLowerCase()).slice(0, 6),
     }));
   const misconceptions = (raw.misconceptions ?? [])
-    .filter((m) => m.label && m.claim && m.correction)
+    .filter((m) => m.verdict === "wrong" && m.label && m.claim && m.correction)
     .slice(0, 2)
     .map((m, i) => ({
       id: `m${i}`,
